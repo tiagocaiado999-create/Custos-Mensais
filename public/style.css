@@ -63,12 +63,10 @@ h1{font-family:'Fraunces',Georgia,serif;font-size:1.5rem;font-weight:600;margin:
 .receitas-mes .rc-linha span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .receitas-mes .rc-linha b{color:var(--fixo);font-variant-numeric:tabular-nums;white-space:nowrap}
 .receitas-mes .rc-topo + .rc-linha{border-top:1px solid var(--line)}
-.receitas-mes .rc-busca{padding-top:4px}
-.receitas-mes .rc-busca .rc-linha span{white-space:normal;font-size:.86rem}
-.receitas-mes .rc-busca .rc-nota{border-top:none;padding-top:0}
+.receitas-mes.rc-painel{border:none;background:transparent;padding:0;margin:0}
+.rc-painel .rc-linha span{white-space:normal;font-size:.86rem}
+.rc-painel .rc-nota{border-top:none;padding-top:0}
 .receitas-mes .rc-nota input{flex:1;min-width:0;border:1px solid var(--border);background:var(--bg);color:var(--fg);border-radius:8px;font:inherit;font-size:.86rem;padding:5px 8px}
-.receitas-mes .rc-topo ~ .rc-busca{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
-.receitas-mes .rc-procurar{border:none;background:transparent;color:var(--accent);cursor:pointer;font:inherit;font-size:.88rem;font-weight:600;padding:2px 0;text-align:left}
 .receitas-mes .rc-info{font-size:.84rem;color:var(--muted);padding:2px 0 6px}
 .receitas-mes .rc-marcar{border:1px solid var(--border);background:var(--bg);color:var(--fg);border-radius:8px;cursor:pointer;font:inherit;font-size:.8rem;padding:4px 8px;white-space:nowrap}
 .receitas-mes .rc-apagar{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:.9rem;padding:2px 4px}

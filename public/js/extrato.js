@@ -46,15 +46,14 @@
     var lista = vistaMes(pessoaAtual, aR, mR).receitas.slice()
       .sort(function(a, b){ return (b.data || '').localeCompare(a.data || ''); });
     cont.textContent = '';
-    var podeProcurar = pessoaAtual !== 'casal' && (lista.length > 0 || (Number(mesPessoa(pessoaAtual, aR, mR).salario) || 0) > 0);
-    cont.hidden = !lista.length && !podeProcurar;
-    if(cont.hidden) return;
+    cont.hidden = !lista.length;
     if(lista.length) desenharListaReceitas(cont, lista, aR, mR);
-    if(podeProcurar) desenharBuscaReceitas(cont, pessoaAtual, aR, mR);
+    if(!byId('rcOverlay').hidden) desenharBuscaReceitas();   // painel aberto: acompanha a pessoa e o mês escolhidos
   }
 
   // ---------- Receitas antigas (lançadas antes de haver registo): procuradas nas cópias de hora a hora ----------
-  var rcBusca = null;   // { pessoa, k, estado: 'a carregar' | 'erro' | 'ok', pontos }
+  // Botão «Receitas antigas» ao lado de «Cópias de segurança»; abre um painel para a pessoa e o mês do extrato.
+  var rcBusca = null;   // { estado: 'a carregar' | 'erro' | 'ok', pontos }
   function rcDataLocal(quando){
     if(quando === 'agora') return hojeISO();
     var d = new Date(quando);
@@ -65,38 +64,35 @@
     var d = new Date(quando);
     return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + 'h';
   }
-  async function procurarReceitasAntigas(pessoa, k){
-    rcBusca = { pessoa: pessoa, k: k, estado: 'a carregar', pontos: null };
-    renderReceitasMes();
+  async function rcAbrir(){
+    byId('rcOverlay').hidden = false;
+    rcBusca = { estado: 'a carregar', pontos: null };
+    desenharBuscaReceitas();
     try{
       var r = await fetch('/api/backups?salarios=1', { cache: 'no-store' });
       if(!r.ok) throw new Error('HTTP ' + r.status);
-      rcBusca = { pessoa: pessoa, k: k, estado: 'ok', pontos: (await r.json()).pontos || [] };
+      rcBusca = { estado: 'ok', pontos: (await r.json()).pontos || [] };
     }catch(e){
-      rcBusca = { pessoa: pessoa, k: k, estado: 'erro', pontos: null };
+      rcBusca = { estado: 'erro', pontos: null };
     }
-    renderReceitasMes();
+    desenharBuscaReceitas();
   }
-  function desenharBuscaReceitas(cont, pessoa, aR, mR){
-    var k = chave(aR, mR);
-    var caixa = document.createElement('div'); caixa.className = 'rc-busca';
-    var meu = rcBusca && rcBusca.pessoa === pessoa && rcBusca.k === k ? rcBusca : null;
-    if(!meu){
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'rc-procurar';
-      b.textContent = 'Procurar receitas lançadas antes (cópias de segurança)';
-      b.onclick = function(){ procurarReceitasAntigas(pessoa, k); };
-      caixa.appendChild(b);
-      cont.appendChild(caixa);
-      return;
-    }
+  function rcFechar(){ byId('rcOverlay').hidden = true; }
+  function desenharBuscaReceitas(){
+    var caixa = byId('rcConteudo');
+    var pessoa = pessoaAtual, aR = anoAtual, mR = mesAtual, k = chave(aR, mR);
+    caixa.textContent = '';
+    var tit = document.createElement('div'); tit.className = 'rc-topo';
+    tit.textContent = nomesPessoa[pessoa] + ' · ' + meses[mR] + ' ' + aR;
+    caixa.appendChild(tit);
     var info = document.createElement('div'); info.className = 'rc-info';
     caixa.appendChild(info);
-    cont.appendChild(caixa);
-    if(meu.estado === 'a carregar'){ info.textContent = 'A procurar nas cópias de segurança…'; return; }
-    if(meu.estado === 'erro'){ info.textContent = 'Não foi possível ler as cópias (sem ligação?).'; return; }
-    var m = mesPessoa(pessoa, aR, mR);
-    var achadas = receitasNasCopias(meu.pontos, pessoa, k, m.receitas);
-    var primeira = meu.pontos.length > 1 ? meu.pontos[0].quando : null;
+    if(pessoa === 'casal'){ info.textContent = 'Escolhe Tiago ou Cláudia no extrato: as receitas são de cada pessoa.'; return; }
+    if(!rcBusca || rcBusca.estado === 'a carregar'){ info.textContent = 'A procurar nas cópias de segurança…'; return; }
+    if(rcBusca.estado === 'erro'){ info.textContent = 'Não foi possível ler as cópias (sem ligação?).'; return; }
+    var pontos = rcBusca.pontos;
+    var achadas = receitasNasCopias(pontos, pessoa, k, mesPessoa(pessoa, aR, mR).receitas);
+    var primeira = pontos.length > 1 ? pontos[0].quando : null;
     if(!achadas.length){
       info.textContent = primeira ? 'Nenhuma subida do salário por registar nas cópias desde ' + rcQuando(primeira) + '.' : 'Ainda não há cópias de segurança para comparar.';
       return;
@@ -122,6 +118,10 @@
       caixa.appendChild(linha); caixa.appendChild(marcar);
     });
   }
+  document.getElementById('btnReceitasAntigas').addEventListener('click', rcAbrir);
+  document.getElementById('rcFechar').addEventListener('click', rcFechar);
+  document.getElementById('rcOverlay').addEventListener('click', function(e){ if(e.target === document.getElementById('rcOverlay')) rcFechar(); });
+  document.getElementById('rcOverlay').addEventListener('keydown', function(e){ if(e.key === 'Escape') rcFechar(); });
 
   function desenharListaReceitas(cont, lista, aR, mR){
     var topo = document.createElement('div'); topo.className = 'rc-topo';

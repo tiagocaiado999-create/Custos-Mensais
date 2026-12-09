@@ -229,6 +229,15 @@
   <button id="btnExcel" type="button">Excel (.xlsx)</button>
   <button id="btnCsv" type="button">CSV</button>
   <button id="btnBackups" type="button">Cópias de segurança</button>
+  <button id="btnReceitasAntigas" type="button">Receitas antigas</button>
+</div>
+
+<div id="rcOverlay" class="qa-overlay" hidden>
+  <div class="qa-sheet" role="dialog" aria-modal="true" aria-label="Receitas antigas">
+    <div class="qa-topo"><span>Receitas antigas</span><button type="button" id="rcFechar" aria-label="Fechar">×</button></div>
+    <div class="qa-info">Receitas lançadas antes de haver registo ficaram só somadas ao salário. Aqui vês cada subida do salário nas cópias de segurança (últimos 60 dias) e marcas as que eram receitas.</div>
+    <div id="rcConteudo" class="receitas-mes rc-painel"></div>
+  </div>
 </div>
 
 <div id="qaOverlay" class="qa-overlay" hidden>

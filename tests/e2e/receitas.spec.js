@@ -41,7 +41,7 @@ test.describe('Receitas', () => {
     // apagar: pede confirmação, tira da lista e desconta do salário
     page.once('dialog', (d) => d.accept());
     await caixa.getByRole('button', { name: /Apagar receita/ }).click();
-    await expect(caixa.locator('.rc-linha')).toHaveCount(0);   // a caixa fica só com o botão de procurar receitas antigas
+    await expect(caixa).toBeHidden();   // sem receitas, a caixa por baixo do salário desaparece
     expect(await page.evaluate(() => mesPessoa('tiago', anoAtual, mesAtual).salario || 0)).toBeCloseTo(salarioAntes, 2);
     expect(erros).toEqual([]);
   });
@@ -57,16 +57,21 @@ test.describe('Receitas', () => {
     ] });
     await page.goto('/#extrato');
     await expect(page.locator('#app')).toBeVisible();
-    const caixa = page.locator('#receitasMes');
-    await caixa.getByRole('button', { name: /Procurar receitas lançadas antes/ }).click();
-    const linha = caixa.locator('.rc-busca .rc-linha:not(.rc-nota)');
+    // a caixa por baixo do salário só aparece quando há receitas registadas
+    await expect(page.locator('#receitasMes')).toBeHidden();
+    await page.getByRole('button', { name: 'Receitas antigas' }).click();
+    const painel = page.locator('#rcConteudo');
+    const linha = painel.locator('.rc-linha:not(.rc-nota)');
     await expect(linha).toHaveCount(1);
     await expect(linha).toContainText(/\+300,00\s€/);
-    await caixa.getByLabel(/Nota da receita de 300,00/).fill('Prenda pais');
-    await caixa.getByRole('button', { name: /Registar 300,00\s€ como receita/ }).click();
+    await painel.getByLabel(/Nota da receita de 300,00/).fill('Prenda pais');
+    await painel.getByRole('button', { name: /Registar 300,00\s€ como receita/ }).click();
 
-    await expect(caixa.locator('.rc-busca .rc-linha')).toHaveCount(0);
-    await expect(caixa.locator('.rc-info')).toContainText('Nenhuma subida');
+    await expect(painel.locator('.rc-linha')).toHaveCount(0);
+    await expect(painel.locator('.rc-info')).toContainText('Nenhuma subida');
+    await page.locator('#rcFechar').click();
+    await expect(page.locator('#rcOverlay')).toBeHidden();
+    const caixa = page.locator('#receitasMes');
     await expect(caixa.locator('.rc-linha', { hasText: 'Prenda pais' })).toContainText('300,00');
     expect(await page.evaluate(() => mesPessoa('tiago', anoAtual, mesAtual).salario)).toBe(1800);   // não mexe no salário
     await expect(page.locator('#recentesLista .rec', { hasText: 'Prenda pais' })).toHaveCount(1);
