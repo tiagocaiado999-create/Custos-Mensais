@@ -7,10 +7,13 @@
   var CATS = { seguro:'Seguro', manutencao:'Manutenção', energia:'Energia', outros:'Outros' };
   var CUSTOS = [['seguro','Seguro'], ['manutencao','Manutenção'], ['energia','Energia (carregamentos)']];
   var CAMPOS_FIN = ['pedido','seguroVida','isCapital','tan','taeg','prazo','taxaIS','prestacaoBase','totalIndicado'];
+  // Data da ficha do banco usada nos valores de CAMPOS_FIN. Mudá-la faz a página trocar, uma vez, o financiamento guardado pelos valores novos.
+  var FICHA_FIN = '2026-12-09';
 
   function padrao(){
     return { preco:30000, sinal:1000, sinalPago:true, entrada:10000, entradaData:'2027-02-28', entradaPaga:false,
-      pedido:20000, seguroVida:653.25, isCapital:370.01, tan:6, taeg:7, prazo:84, taxaIS:4, prestacaoBase:307.12, totalIndicado:25989.04,
+      pedido:15000, seguroVida:489.94, isCapital:277.51, tan:6, taeg:7, prazo:84, taxaIS:4, prestacaoBase:230.34, totalIndicado:19491.76,
+      fichaFin:FICHA_FIN,
       primeiraPrestacao:'',
       seguro:{ valor:0, periodo:'mensal' }, manutencao:{ valor:0, periodo:'mensal' }, energia:{ valor:0, periodo:'mensal' },
       kmAno:0, registos:[], abatimentos:[] };
@@ -508,11 +511,13 @@
   function aplicarServidor(dados){
     var ini = padrao();
     d = Object.assign(padrao(), dados || {});
-    if(dados && !('pedido' in dados)){        // dados da versão antiga: atualiza o financiamento com os valores da ficha do banco
+    if(fichaAntiga(dados)){        // dados de uma ficha anterior: atualiza o financiamento com os valores da ficha do banco atual
       CAMPOS_FIN.forEach(function(k){ d[k] = ini[k]; });
+      d.fichaFin = FICHA_FIN;
       delete d.totalBanco;
     }
   }
+  function fichaAntiga(dados){ return !!dados && (!('pedido' in dados) || dados.fichaFin !== FICHA_FIN); }
   async function guardar(){
     if(aGuardar){ guardarTimer = setTimeout(guardar, 400); return; }
     aGuardar = true; sujo = false;
@@ -535,7 +540,7 @@
       if(!r.ok) throw new Error('HTTP ' + r.status);
       var j = await r.json();
       versao = j.versao || 0;
-      var antigo = j.dados && !('pedido' in j.dados);
+      var antigo = fichaAntiga(j.dados);
       aplicarServidor(j.dados);
       estado(j.dados ? (antigo ? 'A atualizar o financiamento para os valores da ficha do banco…' : 'Guardado') : 'Valores iniciais (ainda não guardados)');
       if(antigo) alterado();
