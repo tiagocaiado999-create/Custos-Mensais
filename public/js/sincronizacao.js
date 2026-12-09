@@ -33,7 +33,7 @@
     ['tiago','claudia'].forEach(function(p){
       Object.keys(c[p]).forEach(function(k){
         var m = c[p][k];
-        if(!m || (!m.salario && !(m.fixo || []).length && !(m.opcional || []).length && !(m.poupanca || []).length && !(m.investido || []).length)) delete c[p][k];
+        if(!m || (!m.salario && !(m.fixo || []).length && !(m.opcional || []).length && !(m.poupanca || []).length && !(m.investido || []).length && !(m.receitas || []).length)) delete c[p][k];
       });
     });
     Object.keys(c.casalOpcional).forEach(function(k){

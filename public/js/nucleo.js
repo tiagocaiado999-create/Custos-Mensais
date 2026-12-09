@@ -2,8 +2,9 @@
   var STORAGE_KEY = 'custos-mensais-pessoas-v2';
   /**
    * Tipos dos dados (só documentação: o VS Code mostra-os ao passar o rato; não há build).
-   * @typedef {{ id: string, nome: string, valor: number, categoria?: string, data?: string, fatura?: string }} Item
-   * @typedef {{ salario: number, fixo: Item[], opcional: Item[], poupanca: Item[], investido: Item[] }} Mes
+   * @typedef {{ id: string, nome: string, valor: number, categoria?: string, data?: string, fatura?: string, recuperada?: string }} Item
+   * @typedef {{ salario: number, fixo: Item[], opcional: Item[], poupanca: Item[], investido: Item[], receitas?: Item[] }} Mes
+   *   receitas = histórico das receitas lançadas no botão «+ Receita» (o valor já está somado ao salário; dados antigos não têm o campo)
    * @typedef {{ id: string, nome: string, valor: number, data?: string, ticker?: string }} Ativo
    * @typedef {{ ativos: Ativo[], retirados: object[] }} Investimentos
    * @typedef {{ tiago: Object<string, Mes>, claudia: Object<string, Mes>, casalOpcional: Object<string, Mes>,
@@ -57,6 +58,58 @@
   function euros(n){ return new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(n||0); }
   /** @param {Item[]} lista @returns {number} */
   function somaLista(lista){ return lista.reduce(function(s,i){ return s + (Number(i.valor)||0); }, 0); }
+
+  // ---------- Receitas ----------
+  // Uma receita soma-se ao salário do mês (assim os totais de sempre continuam certos) e fica registada em m.receitas,
+  // para se saber quanto entrou, quando e porquê. Apagar tira-a da lista e desconta-a do salário (nunca abaixo de 0), menos as recuperadas das cópias.
+  /** @param {*} m mês da pessoa @param {number} valor @param {string} nome @param {string} data @returns {Item} */
+  function registarReceita(m, valor, nome, data){
+    var r = { id: uid(), nome: nome || 'Receita', valor: valor, data: data || '' };
+    m.salario = Math.round(((Number(m.salario) || 0) + valor) * 100) / 100;
+    if(!Array.isArray(m.receitas)) m.receitas = [];
+    m.receitas.push(r);
+    return r;
+  }
+  /** @param {*} m @param {string} id @returns {boolean} true se apagou */
+  function apagarReceita(m, id){
+    var lista = Array.isArray(m.receitas) ? m.receitas : [];
+    var i = lista.findIndex(function(r){ return r.id === id; });
+    if(i < 0) return false;
+    var r = lista.splice(i, 1)[0];
+    if(r.recuperada) return true;   // recuperada das cópias: nunca mexeu no salário, só sai o registo
+    m.salario = Math.max(0, Math.round(((Number(m.salario) || 0) - (Number(r.valor) || 0)) * 100) / 100);
+    return true;
+  }
+
+  // Receitas lançadas antes de haver registo: só ficaram somadas ao salário. As cópias de hora a hora (/api/backups?salarios=1)
+  // mostram o salário de cada mês ao longo do tempo; cada subida (sem contar as receitas já registadas) é uma receita
+  // candidata, entre duas cópias. pontos = [{ quando, salarios: { tiago: { 'AAAA-MM': { s, r } } } }] por ordem.
+  /** @param {*[]} pontos @param {string} pessoa @param {string} k 'AAAA-MM' @param {Item[]} [registadas] receitas do mês
+   *  @returns {{ valor: number, de: string, ate: string, chave: string }[]} */
+  function receitasNasCopias(pontos, pessoa, k, registadas){
+    var feitas = {};
+    (registadas || []).forEach(function(r){ if(r && r.recuperada) feitas[r.recuperada] = 1; });
+    var out = [], antes = null;
+    (pontos || []).forEach(function(p, i){
+      var x = p && p.salarios && p.salarios[pessoa] && p.salarios[pessoa][k];
+      var val = x ? (Number(x.s) || 0) - (Number(x.r) || 0) : 0;
+      if(i > 0){
+        var dif = Math.round((val - antes) * 100) / 100;
+        var ch = pontos[i - 1].quando + '|' + p.quando;
+        if(dif >= 0.01 && !feitas[ch]) out.push({ valor: dif, de: pontos[i - 1].quando, ate: p.quando, chave: ch });
+      }
+      antes = val;
+    });
+    return out;
+  }
+  /** Regista uma receita encontrada nas cópias: já está no salário, por isso o salário não muda.
+   *  @param {*} m @param {number} valor @param {string} data @param {string} chave @param {string} [nome] @returns {Item} */
+  function recuperarReceita(m, valor, data, chave, nome){
+    var r = { id: uid(), nome: nome || 'Receita (recuperada)', valor: valor, data: data || '', recuperada: chave };
+    if(!Array.isArray(m.receitas)) m.receitas = [];
+    m.receitas.push(r);
+    return r;
+  }
 
   function investVazio(){ return { ativos: [], retirados: [] }; }
   var dadosDefault = { tiago:{}, claudia:{}, casalOpcional:{}, lojas:{}, investimentos:{ tiago: investVazio(), claudia: investVazio(), casal: investVazio() }, orcamentos:{ tiago:{}, claudia:{}, casal:{} } };

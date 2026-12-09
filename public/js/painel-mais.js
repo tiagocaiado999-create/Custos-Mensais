@@ -54,7 +54,7 @@
 
     if(qaNat === 'receita'){   // valor ganho: soma-se ao salário do mês (mesma estrutura de dados de sempre)
       var mp = mesPessoa(pessoa === 'casal' ? 'tiago' : pessoa, ano, mes);
-      mp.salario = Math.round(((mp.salario || 0) + valor) * 100) / 100;
+      registarReceita(mp, valor, nomeTxt, data);
       guardar();
       qaFechar();
       renderTudo();

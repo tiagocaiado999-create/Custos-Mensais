@@ -60,6 +60,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const q = req.query || {};
     const id = um(q.id);
 
+    if (req.method === 'GET' && um(q.salarios) === '1') {
+      // Salários de cada mês nas cópias de hora a hora (mais antiga primeiro) e no estado atual.
+      // Serve para encontrar as receitas lançadas antes de haver o registo m.receitas: cada subida do salário entre
+      // duas cópias é uma receita (ou o salário escrito à mão). s = salário, r = soma das receitas lançadas com o
+      // botão (essas já têm registo); as recuperadas daqui (campo recuperada) não contam, porque não mudaram o salário.
+      const ids = (await redis.keys(PREFIXO + ':*')).map((k) => k.slice(PREFIXO.length))
+        .filter((i) => /^:\d{4}-\d{2}-\d{2}T\d{2}$/.test(i)).sort();
+      const pontos: { quando: string; salarios: Record<string, Record<string, { s: number; r: number }>> }[] = [];
+      const extrair = (raw: string | null) => {
+        const d = raw ? JSON.parse(raw) : {};
+        const out: Record<string, Record<string, { s: number; r: number }>> = { tiago: {}, claudia: {} };
+        ['tiago', 'claudia'].forEach((p) => Object.keys((d && d[p]) || {}).forEach((k) => {
+          const m = d[p][k] || {};
+          const r = (Array.isArray(m.receitas) ? m.receitas : []).reduce((s: number, x: { valor?: number; recuperada?: string }) => s + (x && !x.recuperada ? Number(x.valor) || 0 : 0), 0);
+          out[p][k] = { s: Number(m.salario) || 0, r: Math.round(r * 100) / 100 };
+        }));
+        return out;
+      };
+      for (let i = 0; i < ids.length; i += 50) {   // aos bocados, para não trazer todas as cópias de uma vez
+        const parte = ids.slice(i, i + 50);
+        const raws = await redis.mget(...parte.map((x) => PREFIXO + x));
+        parte.forEach((x, j) => { pontos.push({ quando: x.slice(1) + ':00:00Z', salarios: extrair(raws[j]) }); });
+      }
+      pontos.push({ quando: 'agora', salarios: extrair(await redis.get(CHAVE)) });
+      res.status(200).json({ pontos });
+      return;
+    }
+
     if (req.method === 'GET' && !id) {
       const chaves = await redis.keys(PREFIXO + '*');
       const lista = chaves.map((k) => k.slice(PREFIXO.length)).filter((id) => ID_OK.test(id)).map((id) => {

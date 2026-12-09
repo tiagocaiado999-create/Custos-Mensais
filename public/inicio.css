@@ -167,6 +167,7 @@ body.detalhe .acoes-home,body.detalhe .recentes{display:none}
 .rec-txt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rec-txt span{font-size:.78rem;color:var(--muted)}
 .rec-val{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rec-val.entrada{color:var(--fixo)}
 .rec-vazio{color:var(--muted);font-size:.9rem;padding:10px 2px}
 
 /* organizar o extrato: dois seletores lado a lado, letra pequena */

@@ -136,7 +136,7 @@ test('negocio: gravar, ler e conflito de versão', async () => {
 
 test('negocio-fafe: sem chave fica desligado; com chave lê sempre na hora e, se falhar, usa a cópia antiga', async () => {
   const cookie = await cookieDeSessao();
-  const redis = novoRedis();
+  const redis = novoRedis();   // o mesmo Redis em memória (já limpo pelo beforeEach)
   delete process.env.FAFEBUILDS_KEY;
   assert.equal((await chamar('negocio-fafe', 'GET', { headers: { cookie } })).corpo.ligado, false);
 
@@ -264,4 +264,21 @@ test('sem SENHA definida as funções ficam abertas (para nunca ficar trancado f
   try {
     assert.equal((await chamar('data', 'GET')).codigo, 200);
   } finally { process.env.SENHA = guardada; }
+});
+
+test('backups ?salarios=1: salário de cada mês nas cópias de hora a hora e no estado atual', async () => {
+  const cookie = await cookieDeSessao();
+  const redis = novoRedis();   // o mesmo Redis em memória (já limpo pelo beforeEach)
+  const d1 = dadosExemplo();
+  const d2 = dadosExemplo(); d2.tiago['2026-10'].salario = 1300;
+  d2.tiago['2026-10'].receitas = [{ id: 'r1', valor: 40 }, { id: 'r2', valor: 300, recuperada: 'x|y' }];
+  await redis.set('custos-mensais-dados-backup:2026-10-02T09', JSON.stringify(d1));
+  await redis.set('custos-mensais-dados-backup:2026-10-01T08', JSON.stringify(dadosExemplo()));
+  await redis.set('custos-mensais-dados-backup-original', JSON.stringify(d1));
+  await redis.set('custos-mensais-dados', JSON.stringify(d2));
+  const r = await chamar('backups', 'GET', { query: { salarios: '1' }, headers: { cookie } });
+  assert.equal(r.codigo, 200);
+  assert.deepEqual(r.corpo.pontos.map((p) => p.quando), ['2026-10-01T08:00:00Z', '2026-10-02T09:00:00Z', 'agora']);
+  assert.deepEqual(r.corpo.pontos[2].salarios.tiago['2026-10'], { s: 1300, r: 40 });   // a recuperada não conta
+  assert.equal((await chamar('backups', 'GET', { query: { salarios: '1' } })).codigo, 401);
 });

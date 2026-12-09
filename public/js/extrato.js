@@ -16,7 +16,7 @@
   // incluindo 'casal' (soma de tiago+cláudia + opcionais próprios do casal).
   function vistaMes(pessoa, ano, mes){
     function mapa(lista, origem){
-      return (lista || []).map(function(i){ return { id:i.id, nome:i.nome, valor:i.valor, categoria:i.categoria, data:i.data, anexo:i.anexo, origem:origem }; });
+      return (lista || []).map(function(i){ return { id:i.id, nome:i.nome, valor:i.valor, categoria:i.categoria, data:i.data, anexo:i.anexo, recuperada:i.recuperada, origem:origem }; });
     }
     if(pessoa === 'casal'){
       var t = mesPessoa('tiago', ano, mes), c = mesPessoa('claudia', ano, mes), extra = casalOpcionalMes(ano, mes);
@@ -25,11 +25,12 @@
         fixo: mapa(t.fixo, 'tiago').concat(mapa(c.fixo, 'claudia')),
         opcional: mapa(t.opcional, 'tiago').concat(mapa(c.opcional, 'claudia')).concat(mapa(extra.opcional, null)),
         poupanca: mapa(t.poupanca, 'tiago').concat(mapa(c.poupanca, 'claudia')).concat(mapa(extra.poupanca, null)),
-        investido: mapa(t.investido, 'tiago').concat(mapa(c.investido, 'claudia')).concat(mapa(extra.investido, null))
+        investido: mapa(t.investido, 'tiago').concat(mapa(c.investido, 'claudia')).concat(mapa(extra.investido, null)),
+        receitas: mapa(t.receitas, 'tiago').concat(mapa(c.receitas, 'claudia'))
       };
     }
     var m = mesPessoa(pessoa, ano, mes);
-    return { salario: m.salario, fixo: mapa(m.fixo, undefined), opcional: mapa(m.opcional, undefined), poupanca: mapa(m.poupanca, undefined), investido: mapa(m.investido, undefined) };
+    return { salario: m.salario, fixo: mapa(m.fixo, undefined), opcional: mapa(m.opcional, undefined), poupanca: mapa(m.poupanca, undefined), investido: mapa(m.investido, undefined), receitas: mapa(m.receitas, pessoa) };
   }
 
   function renderNav(){
@@ -37,7 +38,119 @@
       meses[mesAtual].charAt(0).toUpperCase() + meses[mesAtual].slice(1) + ' ' + anoAtual;
   }
 
+  // Receitas do mês (botão «+ Receita»): o que entrou, quando e quanto. Já estão somadas ao salário.
+  function renderReceitasMes(){
+    var cont = document.getElementById('receitasMes');
+    if(!cont) return;
+    var aR = anoAtual, mR = mesAtual;
+    var lista = vistaMes(pessoaAtual, aR, mR).receitas.slice()
+      .sort(function(a, b){ return (b.data || '').localeCompare(a.data || ''); });
+    cont.textContent = '';
+    var podeProcurar = pessoaAtual !== 'casal' && (lista.length > 0 || (Number(mesPessoa(pessoaAtual, aR, mR).salario) || 0) > 0);
+    cont.hidden = !lista.length && !podeProcurar;
+    if(cont.hidden) return;
+    if(lista.length) desenharListaReceitas(cont, lista, aR, mR);
+    if(podeProcurar) desenharBuscaReceitas(cont, pessoaAtual, aR, mR);
+  }
+
+  // ---------- Receitas antigas (lançadas antes de haver registo): procuradas nas cópias de hora a hora ----------
+  var rcBusca = null;   // { pessoa, k, estado: 'a carregar' | 'erro' | 'ok', pontos }
+  function rcDataLocal(quando){
+    if(quando === 'agora') return hojeISO();
+    var d = new Date(quando);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function rcQuando(quando){
+    if(quando === 'agora') return 'agora';
+    var d = new Date(quando);
+    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + 'h';
+  }
+  async function procurarReceitasAntigas(pessoa, k){
+    rcBusca = { pessoa: pessoa, k: k, estado: 'a carregar', pontos: null };
+    renderReceitasMes();
+    try{
+      var r = await fetch('/api/backups?salarios=1', { cache: 'no-store' });
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      rcBusca = { pessoa: pessoa, k: k, estado: 'ok', pontos: (await r.json()).pontos || [] };
+    }catch(e){
+      rcBusca = { pessoa: pessoa, k: k, estado: 'erro', pontos: null };
+    }
+    renderReceitasMes();
+  }
+  function desenharBuscaReceitas(cont, pessoa, aR, mR){
+    var k = chave(aR, mR);
+    var caixa = document.createElement('div'); caixa.className = 'rc-busca';
+    var meu = rcBusca && rcBusca.pessoa === pessoa && rcBusca.k === k ? rcBusca : null;
+    if(!meu){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'rc-procurar';
+      b.textContent = 'Procurar receitas lançadas antes (cópias de segurança)';
+      b.onclick = function(){ procurarReceitasAntigas(pessoa, k); };
+      caixa.appendChild(b);
+      cont.appendChild(caixa);
+      return;
+    }
+    var info = document.createElement('div'); info.className = 'rc-info';
+    caixa.appendChild(info);
+    cont.appendChild(caixa);
+    if(meu.estado === 'a carregar'){ info.textContent = 'A procurar nas cópias de segurança…'; return; }
+    if(meu.estado === 'erro'){ info.textContent = 'Não foi possível ler as cópias (sem ligação?).'; return; }
+    var m = mesPessoa(pessoa, aR, mR);
+    var achadas = receitasNasCopias(meu.pontos, pessoa, k, m.receitas);
+    var primeira = meu.pontos.length > 1 ? meu.pontos[0].quando : null;
+    if(!achadas.length){
+      info.textContent = primeira ? 'Nenhuma subida do salário por registar nas cópias desde ' + rcQuando(primeira) + '.' : 'Ainda não há cópias de segurança para comparar.';
+      return;
+    }
+    info.textContent = 'Subidas do salário deste mês encontradas nas cópias (desde ' + rcQuando(primeira) + '). Pode ser uma receita ou o salário escrito à mão: marca as que eram receitas.';
+    achadas.forEach(function(a){
+      var linha = document.createElement('div'); linha.className = 'rc-linha';
+      var txt = document.createElement('span'); txt.textContent = 'entre ' + rcQuando(a.de) + ' e ' + rcQuando(a.ate);
+      var val = document.createElement('b'); val.textContent = '+' + euros(a.valor);
+      var marcar = document.createElement('div'); marcar.className = 'rc-linha rc-nota';
+      var nota = document.createElement('input'); nota.type = 'text'; nota.maxLength = 100; nota.placeholder = 'Nota (ex.: Prenda pais)';
+      nota.setAttribute('aria-label', 'Nota da receita de ' + euros(a.valor));
+      var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'rc-marcar'; ok.textContent = 'É receita';
+      ok.setAttribute('aria-label', 'Registar ' + euros(a.valor) + ' como receita');
+      ok.onclick = function(){
+        recuperarReceita(mesPessoa(pessoa, aR, mR), a.valor, rcDataLocal(a.de), a.chave, nota.value.trim().slice(0, 100));
+        guardar();
+        renderTudo();
+      };
+      nota.addEventListener('keydown', function(e){ if(e.key === 'Enter') ok.click(); });
+      linha.appendChild(txt); linha.appendChild(val);
+      marcar.appendChild(nota); marcar.appendChild(ok);
+      caixa.appendChild(linha); caixa.appendChild(marcar);
+    });
+  }
+
+  function desenharListaReceitas(cont, lista, aR, mR){
+    var topo = document.createElement('div'); topo.className = 'rc-topo';
+    var tt = document.createElement('span'); tt.textContent = 'Receitas do mês'; tt.title = 'Já incluídas no salário';
+    var tv = document.createElement('b'); tv.textContent = '+' + euros(somaLista(lista));
+    topo.appendChild(tt); topo.appendChild(tv);
+    cont.appendChild(topo);
+    lista.forEach(function(r){
+      var linha = document.createElement('div'); linha.className = 'rc-linha';
+      var txt = document.createElement('span');
+      txt.textContent = (r.data ? formatarData(r.data) + ' · ' : '') + (r.nome || 'Receita') + (pessoaAtual === 'casal' && r.origem ? ' (' + nomesPessoa[r.origem] + ')' : '');
+      var val = document.createElement('b'); val.textContent = '+' + euros(r.valor);
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'rc-apagar'; del.textContent = '✕';
+      del.setAttribute('aria-label', 'Apagar receita de ' + euros(r.valor) + (r.recuperada ? ' (o salário não muda)' : ' (desconta do salário)'));
+      del.onclick = function(){
+        var aviso = r.recuperada ? 'Tirar o registo desta receita de ' + euros(r.valor) + '? O salário não muda.' : 'Apagar a receita de ' + euros(r.valor) + '? O valor é descontado do salário deste mês.';
+        if(!r.origem || !confirm(aviso)) return;
+        if(!apagarReceita(mesPessoa(r.origem, aR, mR), r.id)) return;
+        guardar();
+        renderTudo();
+      };
+      linha.appendChild(txt); linha.appendChild(val); linha.appendChild(del);
+      cont.appendChild(linha);
+    });
+  }
+
   function renderSalarioBox(){
+    renderReceitasMes();
     var box = document.getElementById('salarioBox');
     box.innerHTML = '';
     if(pessoaAtual === 'casal'){

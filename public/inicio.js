@@ -54,12 +54,13 @@
     });
   }
 
-  // ---------- Recentes: os 10 últimos gastos do mês (por data) ----------
+  // ---------- Recentes: os 10 últimos movimentos do mês (gastos e receitas, por data) ----------
   function desenharRecentes(){
     var cont = document.getElementById('recentesLista');
     if(!cont || typeof vistaMes !== 'function') return;
     var v = vistaMes(pessoaAtual, anoAtual, mesAtual);
-    var lista = v.fixo.concat(v.opcional).map(function(i, k){ i.ordem = k; return i; })
+    var receitas = v.receitas.map(function(i){ i.receita = true; return i; });
+    var lista = v.fixo.concat(v.opcional, receitas).map(function(i, k){ i.ordem = k; return i; })
       .sort(function(a, b){ return (b.data || '').localeCompare(a.data || '') || b.ordem - a.ordem; }).slice(0, 10);
     cont.textContent = '';
     if(!lista.length){ var vazio = document.createElement('div'); vazio.className = 'rec-vazio'; vazio.textContent = 'Ainda sem gastos neste mês.'; cont.appendChild(vazio); return; }
@@ -70,12 +71,15 @@
       var linha = document.createElement('a');
       linha.href = '#extrato'; linha.className = 'rec';
       var quando = i.data === hoje ? 'Hoje' : i.data === ontemISO ? 'Ontem' : formatarData(i.data);
-      var ic = document.createElement('div'); ic.className = 'rec-ic'; ic.innerHTML = iconeCategoria(i.categoria || 'outros');   // SVG fixo do código
+      var ic = document.createElement('div'); ic.className = 'rec-ic';
+      if(i.receita) ic.innerHTML = '<span class="ic-cat" aria-hidden="true">💶</span>';   // texto fixo do código
+      else ic.innerHTML = iconeCategoria(i.categoria || 'outros');   // SVG fixo do código
       var txt = document.createElement('div'); txt.className = 'rec-txt';
-      var n = document.createElement('b'); n.textContent = i.nome || nomeCategoria(i.categoria);
-      var s = document.createElement('span'); s.textContent = (quando ? quando + ' · ' : '') + nomeCategoria(i.categoria);
+      var n = document.createElement('b'); n.textContent = i.nome || (i.receita ? 'Receita' : nomeCategoria(i.categoria));
+      var s = document.createElement('span'); s.textContent = (quando ? quando + ' · ' : '') + (i.receita ? 'Receita' : nomeCategoria(i.categoria));
       txt.appendChild(n); txt.appendChild(s);
-      var val = document.createElement('div'); val.className = 'rec-val'; val.textContent = '−' + euros(i.valor);
+      var val = document.createElement('div'); val.className = 'rec-val' + (i.receita ? ' entrada' : '');
+      val.textContent = (i.receita ? '+' : '−') + euros(i.valor);
       linha.appendChild(ic); linha.appendChild(txt); linha.appendChild(val);
       cont.appendChild(linha);
     });

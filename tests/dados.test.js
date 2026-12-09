@@ -97,3 +97,57 @@ test('somaLista, esc e chave', () => {
   assert.equal(correr('esc(null)'), '');
   assert.equal(correr('chave(2026, 0)'), '2026-01');
 });
+
+test('receitas: registar soma ao salário e guarda o registo; apagar desconta e tira da lista', () => {
+  const r = json(correr(`(function(){
+    var m = { salario: 1000, fixo: [], opcional: [], poupanca: [], investido: [] };
+    var a = registarReceita(m, 150.5, 'Venda', '2026-12-05');
+    registarReceita(m, 20, '', '2026-12-06');
+    var depois = { salario: m.salario, n: m.receitas.length, nomes: m.receitas.map(function(x){ return x.nome; }), valor: a.valor, data: a.data };
+    var ok = apagarReceita(m, a.id), falha = apagarReceita(m, 'nao-existe');
+    return { depois: depois, ok: ok, falha: falha, salario: m.salario, n: m.receitas.length };
+  })()`));
+  assert.deepEqual(r.depois, { salario: 1170.5, n: 2, nomes: ['Venda', 'Receita'], valor: 150.5, data: '2026-12-05' });
+  assert.equal(r.ok, true);
+  assert.equal(r.falha, false);
+  assert.equal(r.salario, 1020);
+  assert.equal(r.n, 1);
+});
+
+test('receitas: mês antigo sem o campo funciona e o salário nunca fica negativo', () => {
+  const r = json(correr(`(function(){
+    var m = { salario: 0, fixo: [], opcional: [], poupanca: [], investido: [] };
+    var nada = apagarReceita(m, 'x');
+    var a = registarReceita(m, 50, 'Extra', '');
+    m.salario = 10;   // salário mudado à mão depois da receita
+    apagarReceita(m, a.id);
+    return { nada: nada, salario: m.salario };
+  })()`));
+  assert.equal(r.nada, false);
+  assert.equal(r.salario, 0);
+});
+
+test('receitas antigas: cada subida do salário entre cópias é candidata; registadas e já recuperadas não contam', () => {
+  const pontos = [
+    { quando: '2026-12-01T10:00:00Z', salarios: { tiago: {} } },                                    // mês ainda não existia
+    { quando: '2026-12-02T10:00:00Z', salarios: { tiago: { '2026-12': { s: 1200, r: 0 } } } },      // salário escrito
+    { quando: '2026-12-03T10:00:00Z', salarios: { tiago: { '2026-12': { s: 1500, r: 0 } } } },      // +300 sem registo
+    { quando: '2026-12-04T10:00:00Z', salarios: { tiago: { '2026-12': { s: 1450, r: 0 } } } },      // descida: ignorada
+    { quando: 'agora', salarios: { tiago: { '2026-12': { s: 1530, r: 80 } } } }                     // +80 já registada pelo botão
+  ];
+  ctx.__p = pontos;
+  const r = json(correr(`receitasNasCopias(__p, 'tiago', '2026-12', [])`));
+  assert.deepEqual(r.map((x) => x.valor), [1200, 300]);
+  assert.equal(r[1].chave, '2026-12-02T10:00:00Z|2026-12-03T10:00:00Z');
+  const depois = json(correr(`(function(){
+    var m = { salario: 1530, receitas: [{ id: 'a', nome: 'x', valor: 80, data: '' }] };
+    var achadas = receitasNasCopias(__p, 'tiago', '2026-12', m.receitas);
+    recuperarReceita(m, achadas[1].valor, '2026-12-02', achadas[1].chave);
+    var resto = receitasNasCopias(__p, 'tiago', '2026-12', m.receitas).map(function(x){ return x.valor; });
+    var id = m.receitas[1].id;
+    apagarReceita(m, id);   // tirar o registo de uma recuperada não mexe no salário
+    return { resto: resto, salario: m.salario, n: m.receitas.length };
+  })()`));
+  assert.deepEqual(depois, { resto: [1200], salario: 1530, n: 1 });
+  assert.deepEqual(json(correr(`receitasNasCopias(__p, 'claudia', '2026-12', [])`)), []);
+});

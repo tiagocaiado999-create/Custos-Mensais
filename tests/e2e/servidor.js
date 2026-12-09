@@ -88,6 +88,12 @@ http.createServer(async (req, res) => {
     }
     return json(res, 200, estado.negocio);
   }
+  // salários nas cópias de hora a hora (como api/backups.ts ?salarios=1): o teste das receitas mete os pontos em estado.pontosSalario
+  if (caminho === '/api/backups' && url.searchParams.get('salarios') === '1') {
+    if (!estado.logado) return json(res, 401, { erro: 'Sem sessão.' });
+    return json(res, 200, { pontos: estado.pontosSalario || [] });
+  }
+  if (caminho === '/__pontos' && req.method === 'POST') { estado.pontosSalario = JSON.parse((await lerCorpo(req)).toString('utf8')); return json(res, 200, { ok: true }); }
   if (caminho === '/api/negocio-fafe') return json(res, 200, { ligado: false, compras: [], vendas: [], pcs: [], stock: null });
   if (caminho.startsWith('/api/')) return json(res, 200, {});
 
