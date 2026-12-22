@@ -114,6 +114,13 @@
     persistirLocal();
   }
 
+  // Um pedido preso (rede a cair a meio) não pode deixar a sincronização parada: ao fim deste tempo conta como sem ligação.
+  // Se o envio chegou a ser gravado, a tentativa seguinte recebe um conflito de versão e junta tudo. Browsers antigos: sem limite.
+  var ESPERA_LER_MS = 15000, ESPERA_GUARDAR_MS = 30000;
+  function limiteTempo(ms){
+    return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
+  }
+
   async function sincronizar(){
     if(aSincronizar){ precisaNova = true; return; }
     aSincronizar = true;
@@ -124,7 +131,7 @@
           clearTimeout(guardarTimer);
           var edicaoAntes = edicao;
           var local = limpar(dados);
-          var resp = await fetch('/api/data', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ versao: versao, dados: local }) });
+          var resp = await fetch('/api/data', { method:'POST', signal: limiteTempo(ESPERA_GUARDAR_MS), headers:{'Content-Type':'application/json'}, body: JSON.stringify({ versao: versao, dados: local }) });
           /** @type {any} */ var json = {};
           try{ json = await resp.json(); }catch(e){}
           if(resp.ok){
@@ -137,7 +144,7 @@
             throw new Error(json.erro || ('HTTP ' + resp.status));
           }
         } else {
-          var r = await fetch('/api/data?modo=v2&desde=' + versao, { cache:'no-store' });
+          var r = await fetch('/api/data?modo=v2&desde=' + versao, { cache:'no-store', signal: limiteTempo(ESPERA_LER_MS) });
           if(!r.ok) throw new Error('HTTP ' + r.status);
           var j = await r.json();
           if(!j.semAlteracoes) integrar(j.dados, j.versao);
@@ -165,7 +172,7 @@
     try{ salvo = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); }catch(e){}
     var remoto = null, versaoRemota = 0, ligou = false;
     try{
-      var resp = await fetch('/api/data?modo=v2', { cache:'no-store' });
+      var resp = await fetch('/api/data?modo=v2', { cache:'no-store', signal: limiteTempo(ESPERA_LER_MS) });
       if(resp.ok){ var j = await resp.json(); remoto = j.dados; versaoRemota = j.versao; ligou = true; }
     }catch(e){}
 

@@ -303,8 +303,11 @@
     if(sujo && !guardarTimer) guardarTimer = setTimeout(guardar, 3000);
   }
   async function carregar(){
+    // Os três pedidos saem ao mesmo tempo; as respostas tratam-se por esta ordem (os erros caem no try de cada uma).
+    var pedir = function(url){ var p = fetch(url, { cache:'no-store' }); p.catch(function(){}); return p; };
+    var pNegocio = pedir('/api/negocio'), pFafe = pedir('/api/negocio-fafe'), pDados = pedir('/api/data?modo=v2');
     try{
-      var r = await fetch('/api/negocio', { cache:'no-store' });
+      var r = await pNegocio;
       if(!r.ok) throw new Error('HTTP ' + r.status);
       var j = await r.json();
       versao = j.versao || 0;
@@ -312,7 +315,7 @@
       estado(j.dados ? 'Guardado' : 'Ainda sem registos');
     }catch(e){ estado('Não foi possível ler os dados (' + (e.message || e) + '). Não alteres nada até voltar a ligação.', true); }
     try{
-      var rf = await fetch('/api/negocio-fafe', { cache:'no-store' });
+      var rf = await pFafe;
       var jf = await rf.json();
       if(jf.erro) estado(jf.desatualizado ? 'FafeBuilds sem resposta (' + jf.erro + '): mostro os dados de ' + new Date(jf.atualizadoEm).toLocaleString('pt-PT') + '.' : 'Não consegui ler o FafeBuilds (' + jf.erro + '). Só vês os registos feitos aqui.', true);
       auto.compras = (jf.compras || []).map(function(x){ x.auto = true; return x; });
@@ -321,7 +324,7 @@
       auto.stock = jf.stock || null;
     }catch(e){}
     try{
-      var r2d = await fetch('/api/data?modo=v2', { cache:'no-store' });
+      var r2d = await pDados;
       if(r2d.ok) dadosMain = (await r2d.json()).dados;
     }catch(e){}
     render(); renderDac7();

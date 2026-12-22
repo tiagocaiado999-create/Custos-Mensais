@@ -72,3 +72,23 @@ test('integrar: servidor reposto com dados diferentes junta os dois lados sem pe
   assert.deepEqual(idsLocais(), ['x1', 'x2', 'x3']);
   assert.equal(correr('sujo'), true);
 });
+
+// ---------- Rede encravada ----------
+test('sincronizar: um pedido que nunca responde é cortado, a alteração fica por enviar e a sincronização não fica presa', async () => {
+  const pedidos = [];
+  const c = carregar(['nucleo.js', 'sincronizacao.js'], {
+    AbortSignal: { timeout: (ms) => { pedidos.push(ms); return AbortSignal.timeout(20); } },
+    fetch: (_, o) => new Promise((ok, falha) => {
+      const vivo = setTimeout(() => falha(new Error('o pedido não foi cortado')), 2000);
+      o.signal.addEventListener('abort', () => { clearTimeout(vivo); falha(o.signal.reason); });
+    }),
+    setTimeout: () => 0, enviarFaturas: () => {}
+  });
+  const em = (codigo) => vm.runInContext(codigo, c);
+  em('var dados = normalizar({}); mostrarEstado = function(){}; renderAviso = function(){}; persistirLocal = function(){}; sujo = true;');
+  await em('sincronizar()');
+  assert.deepEqual(pedidos, [30000]);
+  assert.equal(em('aSincronizar'), false);
+  assert.equal(em('sujo'), true);
+  assert.equal(em('falhaSync'), true);
+});
