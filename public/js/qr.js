@@ -55,7 +55,7 @@
     if(imagem){ qaImagem = imagem; qaAtualizarAnexo(); }
     qaNif = f.nif;
     qaFatura = f.nif + '|' + (f.doc || f.atcud || (f.data + f.total));
-    byId('qaValor').value = f.total.toFixed(2);
+    byId('qaValor').value = f.total.toFixed(2); qaAjustarValor();
     byId('qaData').value = f.data;
     var loja = (dados.lojas || {})[f.nif];
     byId('qaNome').value = loja && loja.nome ? loja.nome : '';

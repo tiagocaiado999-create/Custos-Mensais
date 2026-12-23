@@ -282,3 +282,40 @@ test('backups ?salarios=1: salário de cada mês nas cópias de hora a hora e no
   assert.deepEqual(r.corpo.pontos[2].salarios.tiago['2026-10'], { s: 1300, r: 40 });   // a recuperada não conta
   assert.equal((await chamar('backups', 'GET', { query: { salarios: '1' } })).codigo, 401);
 });
+
+// ---------- proteção da palavra-passe ----------
+
+test('sessão: um cookie calculado só com a palavra-passe (sem o segredo do servidor) é recusado', async () => {
+  const hmac = (chave, txt) => require('node:crypto').createHmac('sha256', chave).update(txt).digest('hex');
+  const tentativas = [
+    hmac('senha-de-teste', 'custos-mensais-sessao-v1'),
+    hmac('senha-de-teste', 'custos-mensais-sessao-v2|senha-de-teste'),
+    hmac('', 'custos-mensais-sessao-v2|senha-de-teste')
+  ];
+  for (const t of tentativas) {
+    const r = await chamar('login', 'GET', { headers: { cookie: 'cm_sessao=' + t } });
+    assert.equal(r.corpo.autenticado, false);
+  }
+});
+
+test('sessão: mudar a SENHA termina as sessões', async () => {
+  const cookie = await cookieDeSessao();
+  process.env.SENHA = 'outra-senha';
+  try { assert.equal((await chamar('data', 'GET', { headers: { cookie } })).codigo, 401); }
+  finally { process.env.SENHA = 'senha-de-teste'; }
+  assert.equal((await chamar('data', 'GET', { headers: { cookie } })).codigo, 200);
+});
+
+test('login: muitas tentativas ao mesmo tempo não passam o limite; entrar bem limpa a contagem', async () => {
+  const ip = { 'x-forwarded-for': '5.5.5.5' };
+  const tentar = (senha) => chamar('login', 'POST', { body: { senha }, headers: ip });
+  const rs = await Promise.all(Array.from({ length: 50 }, () => tentar('x')));
+  assert.equal(rs.filter((r) => r.codigo === 401).length, 5);
+  assert.equal(rs.filter((r) => r.codigo === 429).length, 45);
+
+  novoRedis();
+  for (let i = 0; i < 4; i++) await tentar('x');
+  assert.equal((await tentar('senha-de-teste')).codigo, 200);
+  for (let i = 0; i < 5; i++) assert.equal((await tentar('x')).codigo, 401);
+  assert.equal((await tentar('x')).codigo, 429);
+});

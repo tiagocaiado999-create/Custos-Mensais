@@ -1,7 +1,7 @@
 // Testes de browser (Playwright): `npx playwright test`. Não fazem parte do `npm test`.
 const { defineConfig, devices } = require('@playwright/test');
 
-const PORTA = 5066;
+const PORTA = Number(process.env.PORTA_E2E) || 5066;   // outra porta permite correr dois grupos de testes ao mesmo tempo
 const ecra = { viewport: { width: 390, height: 844 } };
 
 module.exports = defineConfig({

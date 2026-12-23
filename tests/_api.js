@@ -29,8 +29,9 @@ class RedisFalso {
   async hdel(k, campo) { return this.h.has(k) && this.h.get(k).delete(campo) ? 1 : 0; }
   async hgetall(k) { return this.h.has(k) ? Object.fromEntries(this.h.get(k)) : {}; }
   async hlen(k) { return this.h.has(k) ? this.h.get(k).size : 0; }
-  // os dois scripts Lua das funções, reproduzidos em JS
+  // os scripts Lua das funções, reproduzidos em JS
   async eval(script, _n, k1, k2, ...argv) {
+    if (script.includes("'INCR'")) return this.incr(k1);   // contador de tentativas do login
     const v = parseInt(this.m.get(k2) || '0', 10) || 0;
     if (script.includes('v ~= tonumber(ARGV[1])')) {
       if (v !== parseInt(argv[0], 10)) return [0, v];

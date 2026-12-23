@@ -72,9 +72,10 @@
         var del = document.createElement('button');
         del.textContent = '×'; del.title = 'Remover';
         del.addEventListener('click', function(){
-          var a = listaAlvo(cfg.campo);
-          a[cfg.campo] = a[cfg.campo].filter(function(i){ return i.id !== item.id; });
-          guardar(); renderTudo();
+          var pessoa = pessoaAtual, ano = anoAtual, mes = mesAtual;   // ao anular pode já estar noutro mês ou pessoa
+          removerComAnular(function(){
+            return pessoa === 'casal' ? casalOpcionalMes(ano, mes) : mesPessoa(pessoa, ano, mes);
+          }, cfg.campo, item.id, function(){ renderTudo(); });
         });
         topo.appendChild(nomeInput); topo.appendChild(valorWrap); topo.appendChild(del);
         var dataInput = document.createElement('input');

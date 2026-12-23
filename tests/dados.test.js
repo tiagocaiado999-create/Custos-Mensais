@@ -151,3 +151,55 @@ test('receitas antigas: cada subida do salário entre cópias é candidata; regi
   assert.deepEqual(depois, { resto: [1200], salario: 1530, n: 1 });
   assert.deepEqual(json(correr(`receitasNasCopias(__p, 'claudia', '2026-12', [])`)), []);
 });
+
+// ---------- mês esvaziado de um lado ----------
+const item = (id, valor) => ({ id, nome: id, valor, categoria: 'outros', data: '' });
+const mesCom = (o) => Object.assign({ salario: 0, fixo: [], opcional: [], poupanca: [], investido: [] }, o);
+
+test('fundir: apagar o último item do mês não leva o que o outro aparelho acrescentou', () => {
+  const casal = (...ids) => ({ casalOpcional: { '2026-12': { opcional: ids.map((i) => item(i, 1)), poupanca: [], investido: [] } } });
+  const vazio = { casalOpcional: {} };
+  const ids = (r) => r.casalOpcional['2026-12'].opcional.map((i) => i.id);
+  assert.deepEqual(ids(fundir(casal('A'), vazio, casal('A', 'B'))), ['B']);
+  // ao contrário: esvaziado no servidor, acrescentado aqui (o A apagado não volta)
+  assert.deepEqual(ids(fundir(casal('A'), casal('A', 'B'), vazio)), ['B']);
+  // sem novidades do outro lado, continua apagado
+  assert.deepEqual(fundir(casal('A'), vazio, casal('A')), vazio);
+});
+
+test('fundir: mês pessoal esvaziado mantém a estrutura completa', () => {
+  const k = '2026-12';
+  const r = fundir({ [k]: mesCom({ fixo: [item('A', 5)] }) }, {}, { [k]: mesCom({ fixo: [item('A', 5)], opcional: [item('B', 7)] }) });
+  assert.deepEqual(r[k], mesCom({ opcional: [item('B', 7)] }));
+});
+
+// ---------- salário com receitas nos dois aparelhos ----------
+test('fundir: receitas lançadas em dois aparelhos ao mesmo tempo contam as duas no salário', () => {
+  const rec = (id, valor) => ({ id, nome: id, valor, data: '' });
+  const b = mesCom({ salario: 1000 });
+  const l = mesCom({ salario: 1100, receitas: [rec('r1', 100)] });
+  const r = mesCom({ salario: 1050, receitas: [rec('r2', 50)] });
+  assert.equal(fundir(b, l, r).salario, 1150);
+  assert.equal(fundir(b, r, l).salario, 1150);
+  // salário corrigido à mão aqui e receita no outro
+  assert.equal(fundir(b, mesCom({ salario: 1200 }), r).salario, 1250);
+  // receita apagada aqui e outra lançada lá
+  const b2 = mesCom({ salario: 1100, receitas: [rec('r1', 100)] });
+  assert.equal(fundir(b2, mesCom({ salario: 1000, receitas: [] }), mesCom({ salario: 1150, receitas: [rec('r1', 100), rec('r2', 50)] })).salario, 1050);
+  // recuperadas das cópias já estavam no salário: não somam outra vez
+  const velha = Object.assign(rec('v', 30), { recuperada: 'x|y' });
+  assert.equal(fundir(b, mesCom({ salario: 1000, receitas: [velha] }), r).salario, 1050);
+  // mês novo nos dois lados
+  assert.equal(fundir(undefined, l, r).salario, 1150);
+});
+
+test('tirarItem e reporItem: anular repõe no mesmo sítio e nunca duplica', () => {
+  const r = json(correr(`(function(){
+    var m = { fixo: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+    var t = tirarItem(m, 'fixo', 'b'), depois = m.fixo.map(function(i){ return i.id; });
+    reporItem(m, 'fixo', t); reporItem(m, 'fixo', t);
+    var outro = {}; reporItem(outro, 'fixo', t);
+    return [depois, m.fixo.map(function(i){ return i.id; }), outro.fixo.length, tirarItem(m, 'fixo', 'zzz')];
+  })()`));
+  assert.deepEqual(r, [['a', 'c'], ['a', 'b', 'c'], 1, null]);
+});

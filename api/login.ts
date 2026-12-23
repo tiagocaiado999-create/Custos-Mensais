@@ -10,6 +10,13 @@ import * as sessao from './_sessao';
 const PREFIXO = 'custos-mensais-login-falhas:';
 const MAX_FALHAS = 5;
 const JANELA = 15 * 60;
+// Conta a tentativa ANTES de comparar a palavra-passe e de uma só vez, para que muitos pedidos ao mesmo tempo não passem o limite.
+// O prazo é (re)posto se faltar, para nenhum IP ficar bloqueado para sempre.
+const SCRIPT_TENTATIVA = `
+local n = redis.call('INCR', KEYS[1])
+if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return n
+`;
 function ipDe(req: VercelRequest) {
   const h = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
   return h || 'desconhecido';
@@ -27,8 +34,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let redis = null;
   try {
     redis = getCliente();
-    const falhas = parseInt((await redis.get(chave)) || '0', 10) || 0;
-    if (falhas >= MAX_FALHAS) { res.status(429).json({ erro: 'Demasiadas tentativas. Tenta daqui a 15 minutos.' }); return; }
+    const tentativas = Number(await redis.eval(SCRIPT_TENTATIVA, 1, chave, JANELA));
+    if (tentativas > MAX_FALHAS) { res.status(429).json({ erro: 'Demasiadas tentativas. Tenta daqui a 15 minutos.' }); return; }
   } catch (e) { redis = null; }
 
   let corpo = req.body;
@@ -40,11 +47,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(200).json({ ok: true });
     return;
   }
-  try {
-    if (redis) {
-      const n = await redis.incr(chave);
-      if (n === 1) await redis.expire(chave, JANELA);
-    }
-  } catch (e) {}
   res.status(401).json({ erro: 'Palavra-passe errada' });
 }

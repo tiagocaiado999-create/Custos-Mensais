@@ -16,24 +16,17 @@
 <title>Custos Mensais</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/inicio.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 
 </head>
 <body class="home">
 
-<div class="topo">
-  <h1>Custos Mensais</h1>
-  <div class="topo-links"><a href="/negocio.html">Negócio</a><a href="/gestao.html">Gestão</a><button type="button" class="btn-tema" aria-label="Mudar para o modo escuro"></button></div>
-</div>
+<h1 class="so-leitor">Custos Mensais</h1>
 
 <div id="aCarregar" style="padding:40px 0;text-align:center;color:var(--muted)">A carregar dados partilhados…</div>
 
 <div id="app" hidden>
 <div id="avisoSync" class="aviso-sync" role="alert" hidden><span id="avisoTexto"></span><button type="button" id="avisoTentar">Tentar agora</button></div>
-<div class="detalhe-topo">
-  <a href="#" class="voltar" aria-label="Voltar ao início">‹ Início</a>
-  <span id="detalheTitulo"></span>
-</div>
 <div class="nav">
   <button id="btnPrev" aria-label="Mês anterior">‹</button>
   <div class="mes-atual" id="mesAtualLabel"></div>
@@ -47,35 +40,45 @@
 </div>
 
 
-<div class="resumo">
-  <div class="tile"><div class="label">Salário</div><div class="val" id="totalSalario">€0</div></div>
-  <div class="tile"><div class="label">Fixos</div><div class="val" id="totalFixo">€0</div></div>
-  <div class="tile"><div class="label">Opcionais</div><div class="val" id="totalOpcional">€0</div></div>
-  <div class="tile"><div class="label">Poupança</div><div class="val" id="totalPoupanca">€0</div></div>
-  <div class="tile"><div class="label">Investido</div><div class="val" id="totalInvestido">€0</div></div>
-  <div class="tile saldo"><div class="label">Saldo</div><div class="val" id="totalSaldo">€0</div></div>
-</div>
+<h2 id="detalheTitulo" class="detalhe-titulo"></h2>
 
-<div id="mosaico" class="mosaico" aria-label="Para onde foi o mês"></div>
+<section id="cartaoMes" class="cartao-mes" aria-label="Resumo do mês">
+  <div class="cm-topo"><span id="cmEtiqueta"></span><button type="button" id="btnNovaReceita" class="cm-receita">+ Receita</button></div>
+  <div class="cm-valor" id="cmValor"></div>
+  <div class="cm-dia" id="cmDia"></div>
+  <div class="cm-barra" id="cmBarra" aria-hidden="true"></div>
+  <div class="cm-partes" id="cmPartes"></div>
+</section>
 
-<div class="acoes-home">
-  <button type="button" id="btnNovaDespesa" class="acao-grande">+ Nova despesa</button>
-  <button type="button" id="btnNovaReceita" class="acao-peq">+ Receita</button>
-</div>
+<section id="quemGastou" class="quem-gastou" aria-label="Quem gastou o quê" hidden></section>
 
-<section class="recentes" aria-label="Recentes">
-  <div class="recentes-topo"><span>Recentes</span><a href="#extrato">Ver tudo</a></div>
+<section class="recentes" aria-label="Últimos movimentos">
+  <div class="recentes-topo"><h2>Últimos movimentos</h2><a href="#extrato">Ver tudo</a></div>
   <div id="recentesLista"></div>
 </section>
 
 <nav class="barra" aria-label="Secções">
-  <a href="#" data-s="" aria-label="Início"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Início</span></a>
-  <a href="#extrato" data-s="extrato"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Extrato</span></a>
-  <a href="#grafico" data-s="grafico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8 15l4-4 3 3 5-6"/></svg><span>Gráfico</span></a>
-  <a href="#investimentos" data-s="investimentos" aria-label="Investimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Invest.</span></a>
-  <a href="#pesquisar" data-s="pesquisar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Pesquisar</span></a>
-  <a href="#faturas" data-s="faturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Faturas</span></a>
+  <a href="#" data-s=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>Início</span></a>
+  <a href="#extrato" data-s="extrato"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Extrato</span></a>
+  <button type="button" id="btnNovaDespesa" class="barra-mais" aria-label="Nova despesa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#grafico" data-s="grafico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20V10"/></svg><span>Análise</span></a>
+  <button type="button" id="btnMais" data-s="mais" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>Mais</span></button>
 </nav>
+
+<div id="maisOverlay" class="qa-overlay" hidden>
+  <div class="qa-sheet" role="dialog" aria-modal="true" aria-label="Mais">
+    <div class="qa-topo"><span>Mais</span><button type="button" id="maisFechar" aria-label="Fechar">×</button></div>
+    <div class="mais-lista">
+      <a href="#poupanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l3-3h10M15 13h2"/></svg>Poupança</a>
+      <a href="#investimentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 7-8M16 7h5v5"/></svg>Investimentos</a>
+      <a href="#pesquisar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM20 20l-4.6-4.6"/></svg>Pesquisar</a>
+      <a href="#faturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg>Faturas</a>
+      <a href="/negocio.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v12H4zM9 8V5h6v3M4 13h16"/></svg>Negócio</a>
+      <a href="/gestao.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>Gestão</a>
+    </div>
+    <div class="mais-tema"><span>Modo claro ou escuro</span><button type="button" class="btn-tema" aria-label="Mudar para o modo escuro"></button></div>
+  </div>
+</div>
 
 <div class="tabs" hidden>
   <button id="tabExtrato" class="ativo">Extrato</button>
@@ -86,10 +89,15 @@
 </div>
 
 <div id="viewExtrato">
-  <div class="ordem-box"><select id="extratoOrdem" aria-label="Organizar"><option value="recente">Mais recente</option><option value="antigo">Mais antigo</option><option value="caro">Mais caro</option><option value="barato">Mais barato</option></select></div>
+  <label class="mov-procura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM20 20l-4.6-4.6"/></svg><input type="text" id="movTexto" placeholder="Procurar neste mês" aria-label="Procurar neste mês" autocomplete="off"></label>
+  <div class="mov-filtros" id="movFiltros" role="group" aria-label="Mostrar">
+    <button type="button" data-f="todos" class="ativo" aria-pressed="true">Tudo</button><button type="button" data-f="fixo" aria-pressed="false">Fixos</button><button type="button" data-f="opcional" aria-pressed="false">Opcionais</button><button type="button" data-f="entradas" aria-pressed="false">Entradas</button>
+  </div>
+  <div class="ordem-box"><select id="extratoOrdem" aria-label="Organizar"><option value="recente">Mais recente</option><option value="antigo">Mais antigo</option><option value="caro">Mais caro</option><option value="barato">Mais barato</option><option value="categoria">Por categoria</option></select></div>
   <div class="salario-box" id="salarioBox"></div>
   <div class="receitas-mes" id="receitasMes" hidden></div>
 
+  <div id="movLista"></div>
   <div id="secaoFixo"></div>
   <div id="secaoOpcional"></div>
   <div id="secaoPoupanca"></div>
@@ -242,22 +250,25 @@
 
 <div id="qaOverlay" class="qa-overlay" hidden>
   <div class="qa-sheet" role="dialog" aria-modal="true" aria-label="Adicionar gasto">
-    <div class="qa-topo"><span>Novo gasto</span><button type="button" id="qaFechar" aria-label="Fechar">×</button></div>
-    <div class="qa-modos">
-      <button type="button" id="qaModoManual" class="ativo">Manual</button>
-      <button type="button" id="qaModoQr">Ler QR da fatura</button>
-    </div>
+    <div class="qa-topo"><button type="button" id="qaFechar" aria-label="Fechar">×</button><span id="qaTitulo">Novo gasto</span>
+      <div class="qa-modo"><button type="button" id="qaModoManual" class="ativo">Manual</button><button type="button" id="qaModoQr" aria-label="Ler QR da fatura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6"/></svg></button></div></div>
     <div id="qaVistaQr" class="qa-vista" hidden>
       <div class="qa-video"><video id="qaVideo" muted playsinline></video><div class="qa-mira"></div></div>
       <div class="qa-qrmsg" id="qaQrMsg" role="status"></div>
       <label class="qa-foto">Usar uma foto do QR<input type="file" id="qaFoto" accept="image/*" capture="environment" hidden></label>
     </div>
     <div id="qaVistaManual" class="qa-vista">
-    <div class="qa-modos qa-nat"><button type="button" id="qaNatGasto" class="ativo">Gasto</button><button type="button" id="qaNatPoup">Poupança</button><button type="button" id="qaNatInvest">Investimento</button><button type="button" id="qaNatReceita">Receita</button></div>
+    <div class="qa-modos qa-nat"><button type="button" id="qaNatGasto" class="ativo">Gasto</button><button type="button" id="qaNatPoup">Poupança</button><button type="button" id="qaNatInvest">Investir</button><button type="button" id="qaNatReceita">Receita</button></div>
     <div id="qaInfo" class="qa-info" hidden></div>
-    <div class="qa-valor"><span>€</span><input type="number" id="qaValor" inputmode="decimal" step="0.01" min="0.01" max="1000000000" placeholder="0,00"></div>
-    <div class="qa-cats" id="qaCats"></div>
-    <input type="text" id="qaNome" maxlength="100" placeholder="Nome (opcional)" list="qaNomes" autocomplete="off"><datalist id="qaNomes"></datalist>
+    <div class="qa-valor"><input type="number" id="qaValor" aria-label="Valor em euros" inputmode="decimal" step="0.01" min="0.01" max="1000000000" placeholder="0,00"><span id="qaVirgula" hidden>,</span><span>€</span></div>
+    <input type="text" id="qaNome" aria-label="Nome" maxlength="100" placeholder="Nome (opcional)" list="qaNomes" autocomplete="off"><datalist id="qaNomes"></datalist>
+    <div class="qa-cats" id="qaCats" role="group" aria-label="Categoria"></div>
+    <div class="qa-linha qa-opcoes">
+      <select id="qaPessoa" aria-label="Pessoa"><option value="tiago">Tiago</option><option value="claudia">Cláudia</option><option value="casal">Casal</option></select>
+      <select id="qaTipo" aria-label="Tipo"><option value="opcional">Opcional</option><option value="fixo">Fixo</option></select>
+      <input type="date" id="qaData" aria-label="Data">
+      <button type="button" id="qaFaturaBtn" class="qa-fatura" aria-expanded="false" aria-controls="qaAnexoBox">Fatura</button>
+    </div>
     <div id="qaAnexoBox" class="qa-anexo">
       <input type="text" id="qaNota" maxlength="300" placeholder="Nota para a garantia (ex.: Frigorífico)">
       <div class="qa-anexo-linha">
@@ -266,12 +277,8 @@
         <button type="button" id="qaAnexoRem" class="qa-foto" hidden>Remover</button>
       </div>
     </div>
-    <div class="qa-linha">
-      <select id="qaPessoa" aria-label="Pessoa"><option value="tiago">Tiago</option><option value="claudia">Cláudia</option><option value="casal">Casal</option></select>
-      <select id="qaTipo" aria-label="Tipo"><option value="opcional">Opcional</option><option value="fixo">Fixo</option></select>
-      <input type="date" id="qaData" aria-label="Data">
-    </div>
-    <button type="button" id="qaGuardar" class="qa-guardar">Adicionar</button>
+    <div id="qaTeclas" class="qa-teclas" role="group" aria-label="Teclado do valor" hidden></div>
+    <button type="button" id="qaGuardar" class="qa-guardar">Guardar gasto</button>
     </div>
   </div>
 </div>
@@ -293,6 +300,7 @@
 <script src="/js/faturas.js"></script>
 <script src="/js/painel-mais.js"></script>
 <script src="/js/resumo.js"></script>
+<script src="/js/movimentos.js"></script>
 <script src="/js/backups.js"></script>
 <script src="/js/main.js"></script>
 <script src="/inicio.js"></script>

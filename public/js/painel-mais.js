@@ -10,10 +10,19 @@
     byId('qaNatPoup').classList.toggle('ativo', nat === 'poupanca');
     byId('qaNatInvest').classList.toggle('ativo', nat === 'investido');
     byId('qaCats').hidden = simples;
-    byId('qaAnexoBox').hidden = simples;
+    byId('qaFaturaBtn').hidden = simples;
+    qaMostrarFatura(!simples && !!qaImagem);
     byId('qaTipo').hidden = simples;
+    var nomes = { gasto: ['Novo gasto', 'Guardar gasto'], poupanca: ['Nova poupança', 'Guardar poupança'], investido: ['Novo investimento', 'Guardar investimento'], receita: ['Nova receita', 'Guardar receita'] };
+    byId('qaTitulo').textContent = nomes[nat][0]; byId('qaGuardar').textContent = nomes[nat][1];
     byId('qaNome').placeholder = simples ? 'Nota (opcional)' : 'Nome (opcional)';
   }
+  // nota da garantia e foto: escondidas até se tocar em «Fatura», para o painel caber no ecrã
+  function qaMostrarFatura(sim){
+    byId('qaAnexoBox').hidden = !sim;
+    byId('qaFaturaBtn').setAttribute('aria-expanded', String(sim));
+  }
+  byId('qaFaturaBtn').addEventListener('click', function(){ qaMostrarFatura(byId('qaAnexoBox').hidden); });
   function qaAtualizarAnexo(){
     var th = byId('qaThumb');
     if(qaImagem){ th.src = qaImagem; th.hidden = false; } else { th.removeAttribute('src'); th.hidden = true; }
@@ -35,12 +44,30 @@
   });
   byId('qaAnexoRem').addEventListener('click', function(){ qaImagem = null; qaAtualizarAnexo(); });
 
-  function qaMostrarToast(txt){
+  /** @param {string} txt @param {() => void} [anular] se existir, o aviso leva o botão «Anular» e fica mais tempo */
+  function qaMostrarToast(txt, anular){
     var t = byId('qaToast');
     t.textContent = txt;
+    if(anular){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Anular';
+      b.addEventListener('click', function(){ clearTimeout(qaToastTimer); t.hidden = true; anular(); });
+      t.appendChild(b);
+    }
     t.hidden = false;
     clearTimeout(qaToastTimer);
-    qaToastTimer = setTimeout(function(){ t.hidden = true; }, 3000);
+    qaToastTimer = setTimeout(function(){ t.hidden = true; }, anular ? 8000 : 3000);
+  }
+  /** Remove já, mas deixa anular. obterAlvo é chamado outra vez ao anular, porque uma sincronização pode ter trocado os dados.
+   *  @param {() => *} obterAlvo @param {string} campo @param {string} id @param {() => void} redesenhar */
+  function removerComAnular(obterAlvo, campo, id, redesenhar){
+    var tirado = tirarItem(obterAlvo(), campo, id);
+    if(!tirado) return;
+    guardar(); redesenhar();
+    qaMostrarToast('Removido: ' + (tirado.item.nome || 'lançamento'), function(){
+      reporItem(obterAlvo(), campo, tirado);
+      guardar(); redesenhar();
+    });
   }
   function qaGuardar(){
     if(byId('qaOverlay').hidden) return;   // já foi gravado (duplo clique, Enter repetido, toque duplo): não repetir o lançamento

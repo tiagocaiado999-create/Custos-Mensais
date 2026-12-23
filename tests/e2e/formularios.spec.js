@@ -151,6 +151,7 @@ test.describe('Painel + (adicionar gasto)', () => {
     const longo = 'L'.repeat(200000);
     await page.fill('#qaValor', '12');
     await colar(page, '#qaNome', longo);
+    await page.click('#qaFaturaBtn');
     await colar(page, '#qaNota', longo);
     const tam = await page.evaluate(() => ({ nome: qaNome.value.length, nota: qaNota.value.length }));
     expect(tam.nome).toBeLessThanOrEqual(200);
@@ -179,6 +180,7 @@ test.describe('Painel + (adicionar gasto)', () => {
 
     const antes = await lancamentos(page);
     await page.keyboard.type('8.5');
+    await page.evaluate(() => document.getElementById('qaFaturaBtn').click());   // abre a nota e a foto
     // percorrer o painel com Tab: o foco nunca pode sair dele
     const vistos = [];
     for (let i = 0; i < 40; i++) {
@@ -188,7 +190,7 @@ test.describe('Painel + (adicionar gasto)', () => {
       vistos.push(f);
     }
     const ids = vistos.map((f) => f.id);
-    for (const id of ['qaFechar', 'qaModoManual', 'qaModoQr', 'qaNatGasto', 'qaNatPoup', 'qaNatInvest', 'qaValor', 'qaNome', 'qaNota', 'qaTipo', 'qaData', 'qaGuardar']) {
+    for (const id of ['qaFechar', 'qaModoQr', 'qaNatGasto', 'qaNatPoup', 'qaNatInvest', 'qaValor', 'qaNome', 'qaFaturaBtn', 'qaNota', 'qaTipo', 'qaData', 'qaGuardar']) {
       expect(ids, 'não se chega a #' + id + ' com Tab').toContain(id);
     }
     expect(vistos.some((f) => f.txt.includes('Comida')), 'as categorias não se alcançam com Tab').toBe(true);
@@ -204,33 +206,34 @@ test.describe('Painel + (adicionar gasto)', () => {
 });
 
 // =====================================================================================
-test.describe('Mosaico do início', () => {
-  // cenários: o da captura do telemóvel (poupança e investido a 0 €, sobra negativa), tudo a zero, e valores muito diferentes
+test.describe('Cartão do mês (início)', () => {
   const cenarios = {
-    'valores da captura (2 cartões a 0 €, sobra negativa)': { sal: 855, fixo: 154.75, opc: 732.35, poup: 0, inv: 0 },
-    'tudo a 0 €': { sal: 0, fixo: 0, opc: 0, poup: 0, inv: 0 },
-    'valores muito diferentes': { sal: 1800, fixo: 5, opc: 3000, poup: 0.5, inv: 12345.67 }
+    'sobra negativa, poupança e investido a 0 €': { sal: 855, fixo: 154.75, opc: 732.35, poup: 0, inv: 0, saldo: /^-32,10\s€$/ },
+    'tudo a 0 €': { sal: 0, fixo: 0, opc: 0, poup: 0, inv: 0, saldo: /^0,00\s€$/ },
+    'valores muito diferentes': { sal: 1800000, fixo: 5, opc: 3000, poup: 0.5, inv: 12345.67, saldo: /^1[\s.]784[\s.]648,83\s€$/ },
+    'cêntimos que não batem certo em binário': { sal: 0.21, fixo: 0.01, opc: 0.07, poup: 0.13, inv: 0, saldo: /^0,00\s€$/ }
   };
   for (const [nome, c] of Object.entries(cenarios)) {
-    test('mostra sempre os 5 cartões, com o valor inteiro visível: ' + nome, async ({ page, request }) => {
+    test('mostra o saldo e as 4 partes sem cortar: ' + nome, async ({ page, request }) => {
       await reiniciar(request, true);
       await abrirApp(page);
-      const cartoes = await page.evaluate((c) => {
+      const r = await page.evaluate((c) => {
         const it = (v) => (v > 0 ? [{ id: 'x' + v, nome: 'x', valor: v, categoria: 'outros', data: hojeISO() }] : []);
-        dados.tiago[chave(anoAtual, mesAtual)] = { salario: c.sal, extras: [], fixo: it(c.fixo), opcional: it(c.opc), poupanca: it(c.poup), investido: it(c.inv) };
+        dados.tiago[chave(anoAtual, mesAtual)] = { salario: c.sal, fixo: it(c.fixo), opcional: it(c.opc), poupanca: it(c.poup), investido: it(c.inv) };
         renderTudo();
-        return [...document.querySelectorAll('.mo')].map((a) => {
-          const t = a.getBoundingClientRect(), b = a.querySelector('b'), r = b.getBoundingClientRect();
-          return { nome: a.querySelector('span').textContent, valor: b.textContent, larg: Math.round(t.width), alt: Math.round(t.height), cortado: r.left < t.left - 0.5 || r.right > t.right + 0.5 || b.scrollWidth > b.clientWidth + 1 };
-        });
+        const caixa = document.getElementById('cartaoMes').getBoundingClientRect();
+        return {
+          saldo: cmValor.textContent, negativo: cartaoMes.classList.contains('negativo'),
+          partes: [...document.querySelectorAll('.cm-parte')].map((a) => a.querySelector('span').textContent),
+          fora: [...document.querySelectorAll('#cartaoMes *')].filter((e) => !e.childElementCount && e.textContent).filter((e) => e.getBoundingClientRect().right > caixa.right + 0.5 || e.getBoundingClientRect().left < caixa.left - 0.5 || (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1)).length,
+          pagina: document.documentElement.scrollWidth <= document.documentElement.clientWidth
+        };
       }, c);
-      expect(cartoes.map((x) => x.nome).sort()).toEqual(['Fixos', 'Investido', 'Opcionais', 'Poupança', 'Sobra']);
-      for (const x of cartoes) {
-        expect(x.cortado, 'valor cortado em ' + x.nome + ' (' + x.valor + ')').toBe(false);
-        expect(x.larg, 'cartão ' + x.nome + ' demasiado estreito').toBeGreaterThanOrEqual(85);
-        expect(x.alt, 'cartão ' + x.nome + ' demasiado baixo').toBeGreaterThanOrEqual(90);
-      }
-      if (c.poup === 0) expect(cartoes.find((x) => x.nome === 'Poupança').valor).toMatch(/^0,00/);
+      expect(r.saldo).toMatch(c.saldo);
+      expect(r.negativo).toBe(r.saldo.startsWith('-'));
+      expect(r.partes).toEqual(['Fixos', 'Opcionais', 'Poupança', 'Investido']);
+      expect(r.fora).toBe(0);
+      expect(r.pagina).toBe(true);
     });
   }
 });

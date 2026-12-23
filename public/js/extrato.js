@@ -192,12 +192,167 @@
     renderTudo();
   }
 
-  // Extrato: um só seletor "Organizar": recente (predefinido), antigo, caro (valor mais alto) ou barato (valor mais baixo). Não se guarda.
+  // Extrato: um só seletor "Organizar": recente (predefinido), antigo, caro (valor mais alto), barato (valor mais baixo) ou categoria (agrupado). Não se guarda.
   var extratoOrdem = 'recente';
   var selOrdem = /** @type {HTMLSelectElement | null} */ (document.getElementById('extratoOrdem'));
   if(selOrdem){
     selOrdem.value = extratoOrdem;
-    selOrdem.addEventListener('change', function(){ var o = selOrdem.value; extratoOrdem = o === 'antigo' || o === 'caro' || o === 'barato' ? o : 'recente'; renderTudo(); });
+    selOrdem.addEventListener('change', function(){ var o = selOrdem.value; extratoOrdem = o === 'antigo' || o === 'caro' || o === 'barato' || o === 'categoria' ? o : 'recente'; renderTudo(); });
+  }
+
+  // Botão para trazer os custos fixos do mês anterior (null se não houver nenhum ou no Casal)
+  function botaoCopiarFixos(){
+    if(pessoaAtual === 'casal') return null;
+    var m0 = mesAtual - 1, a0 = anoAtual;
+    if(m0 < 0){ m0 = 11; a0 = anoAtual - 1; }
+    var anterior = dados[pessoaAtual][chave(a0, m0)];
+    if(!anterior || !(anterior.fixo || []).length) return null;
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Copiar fixos do mês anterior';
+    b.addEventListener('click', copiarFixosDoMesAnterior);
+    return b;
+  }
+
+  // Linha de edição de um lançamento (nome, valor, categoria, data, remover). No Casal, o que é de cada um só se lê.
+  function criarLinha(item, chaveTipo){
+    var row = document.createElement('div');
+    row.className = 'linha';
+    var readonly = pessoaAtual === 'casal' && (chaveTipo === 'fixo' || item.origem);
+
+    var topo = document.createElement('div');
+    topo.className = 'linha-topo';
+
+    if(item.origem){
+      var tag = document.createElement('span');
+      tag.className = 'tag ' + item.origem;
+      tag.textContent = item.origem === 'tiago' ? 'T' : 'C';
+      topo.appendChild(tag);
+    }
+
+    function encontrarOriginal(){
+      var alvo = chaveTipo === 'opcional' && pessoaAtual === 'casal' ? casalOpcionalMes(anoAtual, mesAtual).opcional : mesPessoa(pessoaAtual, anoAtual, mesAtual)[chaveTipo];
+      return alvo.filter(function(i){ return i.id === item.id; })[0];
+    }
+
+    if(readonly){
+      var nomeFixo = document.createElement('div');
+      nomeFixo.className = 'nome-fixo';
+      nomeFixo.textContent = item.nome;
+      topo.appendChild(nomeFixo);
+      var valorFixo = document.createElement('div');
+      valorFixo.className = 'valor-fixo';
+      valorFixo.textContent = euros(item.valor);
+      topo.appendChild(valorFixo);
+    } else {
+      var nomeInput = document.createElement('input');
+      nomeInput.type = 'text';
+      nomeInput.value = item.nome;
+      nomeInput.addEventListener('change', function(){
+        var original = encontrarOriginal();
+        if(original) original.nome = nomeInput.value;
+        guardar();
+      });
+
+      var valorWrap = document.createElement('div');
+      valorWrap.className = 'valor-wrap';
+      var valorInput = document.createElement('input');
+      valorInput.type = 'number';
+      valorInput.step = '0.01';
+      valorInput.value = item.valor;
+      valorInput.addEventListener('change', function(){
+        var novo = parseFloat(valorInput.value) || 0;
+        var original = encontrarOriginal();
+        if(original) original.valor = novo;
+        guardar();
+        renderTudo();
+      });
+      var span = document.createElement('span');
+      span.textContent = '€';
+      valorWrap.appendChild(span);
+      valorWrap.appendChild(valorInput);
+
+      var delBtn = document.createElement('button');
+      delBtn.textContent = '×';
+      delBtn.title = 'Remover';
+      delBtn.addEventListener('click', function(){
+        var pessoa = pessoaAtual, ano = anoAtual, mes = mesAtual;   // ao anular pode já estar noutro mês ou pessoa
+        removerComAnular(function(){
+          return chaveTipo === 'opcional' && pessoa === 'casal' ? casalOpcionalMes(ano, mes) : mesPessoa(pessoa, ano, mes);
+        }, chaveTipo, item.id, function(){ renderTudo(); });
+      });
+
+      topo.appendChild(nomeInput);
+      topo.appendChild(valorWrap);
+      topo.appendChild(delBtn);
+    }
+    row.appendChild(topo);
+
+    var meta = document.createElement('div');
+    meta.className = 'linha-meta';
+
+    if(readonly){
+      var catBadge = document.createElement('span');
+      catBadge.className = 'cat-badge';
+      catBadge.textContent = nomeCategoria(item.categoria);
+      meta.appendChild(catBadge);
+      if(item.data){
+        var dataTxt = document.createElement('span');
+        dataTxt.className = 'data-texto';
+        dataTxt.textContent = formatarData(item.data);
+        meta.appendChild(dataTxt);
+      }
+    } else {
+      var catSelect = document.createElement('select');
+      catSelect.className = 'cat-select';
+      CATEGORIAS.forEach(function(c){
+        var opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.nome;
+        if(item.categoria === c.id) opt.selected = true;
+        catSelect.appendChild(opt);
+      });
+      catSelect.addEventListener('change', function(){
+        var original = encontrarOriginal();
+        if(original) original.categoria = catSelect.value;
+        setCatAberta(chaveTipo, catSelect.value, true);
+        guardar();
+        renderTudo();
+      });
+      meta.appendChild(catSelect);
+
+      var dataInput = document.createElement('input');
+      dataInput.type = 'date';
+      dataInput.className = 'data-input';
+      dataInput.value = item.data || '';
+      dataInput.addEventListener('change', function(){
+        var original = encontrarOriginal();
+        if(original) original.data = dataInput.value;
+        guardar();
+      });
+      meta.appendChild(dataInput);
+    }
+    if(item.anexo){
+      var fb = document.createElement('button');
+      fb.type = 'button'; fb.title = 'Ver fatura guardada'; fb.textContent = '🧾';
+      fb.addEventListener('click', function(){ abrirFatura(item.anexo); });
+      meta.appendChild(fb);
+    }
+    row.appendChild(meta);
+
+    return row;
+  }
+
+  // Ordena os lançamentos pela opção "Organizar" (em "Por categoria": do mais recente para o mais antigo).
+  function ordenar(itens){
+    var seq = itens.map(function(i, k){ return { i: i, k: k }; });
+    seq.sort(function(a, b){
+      var c = (a.i.data || '').localeCompare(b.i.data || '') || a.k - b.k;   // do mais antigo para o mais recente
+      var porData = extratoOrdem === 'antigo' ? c : -c;
+      if(extratoOrdem !== 'caro' && extratoOrdem !== 'barato') return porData;
+      var v = (a.i.valor || 0) - (b.i.valor || 0);
+      return (extratoOrdem === 'barato' ? v : -v) || -c;
+    });
+    return seq.map(function(x){ return x.i; });
   }
 
   function renderSecao(containerId, chaveTipo, titulo, tipoClasse){
@@ -222,165 +377,11 @@
       var texto = document.createElement('span');
       texto.textContent = 'Sem lançamentos ainda.';
       vazio.appendChild(texto);
-      if(chaveTipo === 'fixo' && pessoaAtual !== 'casal'){
-        var m0 = mesAtual - 1, a0 = anoAtual;
-        if(m0 < 0){ m0 = 11; a0 = anoAtual - 1; }
-        var anterior = dados[pessoaAtual][chave(a0, m0)];
-        if(anterior && anterior.fixo.length > 0){
-          var copiarBtn = document.createElement('button');
-          copiarBtn.textContent = 'Copiar fixos do mês anterior';
-          copiarBtn.addEventListener('click', copiarFixosDoMesAnterior);
-          vazio.appendChild(copiarBtn);
-        }
-      }
+      var copiarBtn = chaveTipo === 'fixo' ? botaoCopiarFixos() : null;
+      if(copiarBtn) vazio.appendChild(copiarBtn);
       box.appendChild(vazio);
     }
 
-    function criarLinha(item){
-      var row = document.createElement('div');
-      row.className = 'linha';
-      var readonly = casalFixoReadonly || (pessoaAtual === 'casal' && item.origem);
-
-      var topo = document.createElement('div');
-      topo.className = 'linha-topo';
-
-      if(item.origem){
-        var tag = document.createElement('span');
-        tag.className = 'tag ' + item.origem;
-        tag.textContent = item.origem === 'tiago' ? 'T' : 'C';
-        topo.appendChild(tag);
-      }
-
-      function encontrarOriginal(){
-        var alvo = chaveTipo === 'opcional' && pessoaAtual === 'casal' ? casalOpcionalMes(anoAtual, mesAtual).opcional : mesPessoa(pessoaAtual, anoAtual, mesAtual)[chaveTipo];
-        return alvo.filter(function(i){ return i.id === item.id; })[0];
-      }
-
-      if(readonly){
-        var nomeFixo = document.createElement('div');
-        nomeFixo.className = 'nome-fixo';
-        nomeFixo.textContent = item.nome;
-        topo.appendChild(nomeFixo);
-        var valorFixo = document.createElement('div');
-        valorFixo.className = 'valor-fixo';
-        valorFixo.textContent = euros(item.valor);
-        topo.appendChild(valorFixo);
-      } else {
-        var nomeInput = document.createElement('input');
-        nomeInput.type = 'text';
-        nomeInput.value = item.nome;
-        nomeInput.addEventListener('change', function(){
-          var original = encontrarOriginal();
-          if(original) original.nome = nomeInput.value;
-          guardar();
-        });
-
-        var valorWrap = document.createElement('div');
-        valorWrap.className = 'valor-wrap';
-        var valorInput = document.createElement('input');
-        valorInput.type = 'number';
-        valorInput.step = '0.01';
-        valorInput.value = item.valor;
-        valorInput.addEventListener('change', function(){
-          var novo = parseFloat(valorInput.value) || 0;
-          var original = encontrarOriginal();
-          if(original) original.valor = novo;
-          guardar();
-          renderTudo();
-        });
-        var span = document.createElement('span');
-        span.textContent = '€';
-        valorWrap.appendChild(span);
-        valorWrap.appendChild(valorInput);
-
-        var delBtn = document.createElement('button');
-        delBtn.textContent = '×';
-        delBtn.title = 'Remover';
-        delBtn.addEventListener('click', function(){
-          if(chaveTipo === 'opcional' && pessoaAtual === 'casal'){
-            var extra = casalOpcionalMes(anoAtual, mesAtual);
-            extra.opcional = extra.opcional.filter(function(i){ return i.id !== item.id; });
-          } else {
-            var m = mesPessoa(pessoaAtual, anoAtual, mesAtual);
-            m[chaveTipo] = m[chaveTipo].filter(function(i){ return i.id !== item.id; });
-          }
-          guardar();
-          renderTudo();
-        });
-
-        topo.appendChild(nomeInput);
-        topo.appendChild(valorWrap);
-        topo.appendChild(delBtn);
-      }
-      row.appendChild(topo);
-
-      var meta = document.createElement('div');
-      meta.className = 'linha-meta';
-
-      if(readonly){
-        var catBadge = document.createElement('span');
-        catBadge.className = 'cat-badge';
-        catBadge.textContent = nomeCategoria(item.categoria);
-        meta.appendChild(catBadge);
-        if(item.data){
-          var dataTxt = document.createElement('span');
-          dataTxt.className = 'data-texto';
-          dataTxt.textContent = formatarData(item.data);
-          meta.appendChild(dataTxt);
-        }
-      } else {
-        var catSelect = document.createElement('select');
-        catSelect.className = 'cat-select';
-        CATEGORIAS.forEach(function(c){
-          var opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.nome;
-          if(item.categoria === c.id) opt.selected = true;
-          catSelect.appendChild(opt);
-        });
-        catSelect.addEventListener('change', function(){
-          var original = encontrarOriginal();
-          if(original) original.categoria = catSelect.value;
-          setCatAberta(chaveTipo, catSelect.value, true);
-          guardar();
-          renderTudo();
-        });
-        meta.appendChild(catSelect);
-
-        var dataInput = document.createElement('input');
-        dataInput.type = 'date';
-        dataInput.className = 'data-input';
-        dataInput.value = item.data || '';
-        dataInput.addEventListener('change', function(){
-          var original = encontrarOriginal();
-          if(original) original.data = dataInput.value;
-          guardar();
-        });
-        meta.appendChild(dataInput);
-      }
-      if(item.anexo){
-        var fb = document.createElement('button');
-        fb.type = 'button'; fb.title = 'Ver fatura guardada'; fb.textContent = '🧾';
-        fb.addEventListener('click', function(){ abrirFatura(item.anexo); });
-        meta.appendChild(fb);
-      }
-      row.appendChild(meta);
-
-      return row;
-    }
-
-    // Custo (fixo/opcional) → categoria → lançamentos. Dentro de cada categoria, os lançamentos seguem a opção "Organizar".
-    function ordenar(itens){
-      var seq = itens.map(function(i, k){ return { i: i, k: k }; });
-      seq.sort(function(a, b){
-        var c = (a.i.data || '').localeCompare(b.i.data || '') || a.k - b.k;   // do mais antigo para o mais recente
-        var porData = extratoOrdem === 'antigo' ? c : -c;
-        if(extratoOrdem !== 'caro' && extratoOrdem !== 'barato') return porData;
-        var v = (a.i.valor || 0) - (b.i.valor || 0);
-        return (extratoOrdem === 'barato' ? v : -v) || -c;
-      });
-      return seq.map(function(x){ return x.i; });
-    }
     // agrupa por categoria; cada grupo abre/fecha com a seta
     CATEGORIAS.forEach(function(cat){
       var itensCat = lista.filter(function(i){ return (i.categoria || 'outros') === cat.id; });
@@ -402,7 +403,7 @@
       var corpo = document.createElement('div');
       corpo.className = 'cat-corpo';
       corpo.hidden = !aberta;
-      ordenar(itensCat).forEach(function(item){ corpo.appendChild(criarLinha(item)); });
+      ordenar(itensCat).forEach(function(item){ corpo.appendChild(criarLinha(item, chaveTipo)); });
 
       cabeca.addEventListener('click', function(){
         var abrir = corpo.hidden;
@@ -464,20 +465,8 @@
     container.appendChild(box);
   }
 
+  // O cartão do início é desenhado em inicio.js; aqui só o que se vê ao lado do salário enquanto se escreve.
   function atualizarTotaisMes(){
-    var vista = vistaMes(pessoaAtual, anoAtual, mesAtual);
-    var totalFixo = somaLista(vista.fixo);
-    var totalOpcional = somaLista(vista.opcional);
-    var totalPoup = somaLista(vista.poupanca), totalInv = somaLista(vista.investido);
-    var saldo = vista.salario - (totalFixo + totalOpcional + totalPoup + totalInv);
-    document.getElementById('totalPoupanca').textContent = euros(totalPoup);
-    document.getElementById('totalInvestido').textContent = euros(totalInv);
-    document.getElementById('totalSalario').textContent = euros(vista.salario);
-    document.getElementById('totalFixo').textContent = euros(totalFixo);
-    document.getElementById('totalOpcional').textContent = euros(totalOpcional);
-    var saldoEl = document.getElementById('totalSaldo');
-    saldoEl.textContent = euros(saldo);
-    saldoEl.className = 'val ' + (saldo < 0 ? 'negativo' : 'positivo');
     if(!document.getElementById('viewGrafico').hidden) renderResumoFrases();
   }
 
@@ -536,18 +525,19 @@
       : 'Ainda sem dados este ano.';
 
     var escala = maxTotal > 0 ? maxTotal : 1;
-    var w = 600, h = 260;
-    var padLeft = 46, padBottom = 28, padTop = 10, padRight = 10;
+    // desenhado à largura real do cartão, para as letras não encolherem no telemóvel
+    var w = Math.max(280, document.getElementById('graficoSvgWrap').clientWidth || 340), h = 240, estreito = w < 480;
+    var padLeft = 42, padBottom = 28, padTop = 20, padRight = 10;
     var areaW = w - padLeft - padRight, areaH = h - padTop - padBottom;
     var colW = areaW / 12, barW = colW * 0.52;
 
-    var corFixo = corVar('--fixo'), corOpcional = corVar('--opcional'), corMuted = corVar('--muted'), corLine = corVar('--line'), corFg = corVar('--fg'), corAccent = corVar('--accent');
+    var corFixo = corVar('--gasto-fixo'), corOpcional = corVar('--opcional'), corMuted = corVar('--muted'), corLine = corVar('--line'), corFg = corVar('--fg'), corAccent = corVar('--accent');
 
-    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="display:block;font-family:Inter,sans-serif">';
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="display:block;font-family:Inter,sans-serif" role="img" aria-label="' + esc('Gastos por mês em ' + anoAtual + ': ' + (valores.map(function(v, i){ return v.total > 0 ? meses[i] + ' ' + euros(v.total) : ''; }).filter(Boolean).join(', ') || 'sem dados')) + '">';
     [0, 0.5, 1].forEach(function(frac){
       var y = padTop + areaH * (1 - frac);
       svg += '<line x1="' + padLeft + '" y1="' + y + '" x2="' + (w - padRight) + '" y2="' + y + '" stroke="' + corLine + '" stroke-width="1"/>';
-      svg += '<text x="' + (padLeft - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="' + corMuted + '">' + euros(escala * frac).replace(/\s/g,'') + '</text>';
+      svg += '<text x="' + (padLeft - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="' + corMuted + '">' + Math.round(escala * frac) + '€' + '</text>';
     });
 
     for(var m2 = 0; m2 < 12; m2++){
@@ -563,8 +553,8 @@
 
       var corLabel = (m2 === mesMax && v.total > 0) ? corAccent : corMuted;
       var pesoLabel = (m2 === mesMax && v.total > 0) ? '600' : '400';
-      svg += '<text x="' + (x + barW/2) + '" y="' + (h - padBottom + 15) + '" text-anchor="middle" font-size="10" font-weight="' + pesoLabel + '" fill="' + corLabel + '">' + mesesAbrev[m2] + '</text>';
-      if(v.total > 0) svg += '<text x="' + (x + barW/2) + '" y="' + (yOpcionalTop - 5) + '" text-anchor="middle" font-size="9" fill="' + corFg + '" font-variant-numeric="tabular-nums">' + Math.round(v.total) + '€</text>';
+      svg += '<text x="' + (x + barW/2) + '" y="' + (h - padBottom + 15) + '" text-anchor="middle" font-size="12" font-weight="' + pesoLabel + '" fill="' + corLabel + '">' + (estreito ? mesesAbrev[m2].charAt(0) : mesesAbrev[m2]) + '</text>';
+      if(v.total > 0 && (!estreito || m2 === mesMax || m2 === mesAtual)) svg += '<text x="' + (x + barW/2) + '" y="' + (yOpcionalTop - 5) + '" text-anchor="middle" font-size="11" fill="' + corFg + '" font-variant-numeric="tabular-nums">' + Math.round(v.total) + '€</text>';
     }
     svg += '</svg>';
     document.getElementById('graficoSvgWrap').innerHTML = svg;

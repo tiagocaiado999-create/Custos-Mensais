@@ -25,7 +25,7 @@
   Array.prototype.forEach.call(document.querySelectorAll('.pessoa-tabs button'), function(btn){
     btn.addEventListener('click', function(){
       pessoaAtual = btn.getAttribute('data-p');
-      Array.prototype.forEach.call(document.querySelectorAll('.pessoa-tabs button'), function(b){ b.classList.toggle('ativo', b === btn); });
+      Array.prototype.forEach.call(document.querySelectorAll('.pessoa-tabs button'), function(b){ b.classList.toggle('ativo', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
       renderTudo();
       if(!document.getElementById('viewInvestimentos').hidden) renderInvestimentos();
     });
@@ -34,10 +34,9 @@
   function renderTudo(){
     renderNav();
     renderSalarioBox();
-    renderSecao('secaoFixo', 'fixo', 'Custos Fixos', 'fixo');
-    renderSecao('secaoOpcional', 'opcional', 'Custos Opcionais', 'opcional');
     renderPoupanca();
     renderInvestido();
+    renderMovimentos();
     atualizarTotaisMes();
     renderHistorico();
     if(!document.getElementById('viewGrafico').hidden){ renderGrafico(); renderCategorias(); renderResumoFrases(); }

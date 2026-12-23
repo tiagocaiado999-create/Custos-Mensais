@@ -25,10 +25,20 @@
     { id:'prendas', nome:'Prendas' },
     { id:'outros', nome:'Outros' }
   ];
-  // Ícone (emoji) de cada categoria. Texto fixo do código, sem texto do utilizador: seguro para innerHTML.
-  var ICONES_CAT = { comida: '🍴', restaurante: '🍔', lazer: '🎟️', transporte: '🚗', saude: '❤️', compras: '🛍️', prendas: '🎁', outros: '📦' };
+  // Ícone (traço SVG) de cada categoria. Texto fixo do código, sem texto do utilizador: seguro para innerHTML.
+  var ICONES_CAT = {
+    comida: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 12v9M17 3c-2 2-3 5-3 9h3z',
+    restaurante: 'M4 11h16a8 8 0 0 1-16 0zM3 21h18M12 7V4',
+    lazer: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10',
+    transporte: 'M4 16v-4l2-5h12l2 5v4zM5 16v3M19 16v3M7.5 13h.01M16.5 13h.01',
+    saude: 'M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
+    compras: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
+    prendas: 'M4 9h16v4H4zM6 13v8h12v-8M12 9v12M12 9S8 9 8 6s4-1 4 3c0-4 4-6 4-3s-4 3-4 3',
+    outros: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+    receita: 'M12 4v14M6 12l6 6 6-6'
+  };
   function iconeCategoria(id){
-    return '<span class="ic-cat" aria-hidden="true">' + (ICONES_CAT[id] || ICONES_CAT.outros) + '</span>';
+    return '<svg class="ic-cat" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICONES_CAT[id] || ICONES_CAT.outros) + '"/></svg>';
   }
   function nomeCategoria(id){
     var c = CATEGORIAS.filter(function(c){ return c.id === id; })[0];
@@ -58,6 +68,21 @@
   function euros(n){ return new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'}).format(n||0); }
   /** @param {Item[]} lista @returns {number} */
   function somaLista(lista){ return lista.reduce(function(s,i){ return s + (Number(i.valor)||0); }, 0); }
+
+  // ---------- Remover e anular ----------
+  /** Tira um item de alvo[campo]. @param {*} alvo @param {string} campo @param {string} id
+   *  @returns {{ item: *, indice: number } | null} o que saiu, para se poder repor */
+  function tirarItem(alvo, campo, id){
+    var lista = alvo[campo] || [], i = lista.findIndex(function(x){ return x.id === id; });
+    if(i < 0) return null;
+    return { item: lista.splice(i, 1)[0], indice: i };
+  }
+  /** Repõe no mesmo sítio o que tirarItem devolveu (nunca duplica). @param {*} alvo @param {string} campo @param {{ item: *, indice: number }} tirado */
+  function reporItem(alvo, campo, tirado){
+    if(!Array.isArray(alvo[campo])) alvo[campo] = [];
+    if(alvo[campo].some(function(x){ return x.id === tirado.item.id; })) return;
+    alvo[campo].splice(Math.min(tirado.indice, alvo[campo].length), 0, tirado.item);
+  }
 
   // ---------- Receitas ----------
   // Uma receita soma-se ao salário do mês (assim os totais de sempre continuam certos) e fica registada em m.receitas,

@@ -1,0 +1,20 @@
+/* Visual «Calmo» nas outras páginas (Negócio, Gestão, Carro, Login). Carregado no fim do <head>, por cima do CSS de cada uma. */
+:root{--radius:22px;--suave:#e9e4da}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--suave:#332d27} }
+:root[data-theme="dark"]{--suave:#332d27}
+body,button,input,select{font-family:'Inter',system-ui,sans-serif}
+h1{font-family:inherit;font-weight:700;font-size:1.6rem;letter-spacing:-.03em}
+h2{font-weight:700;letter-spacing:-.01em}
+.card,.cartao,.mes-nav{border:none}
+.card{padding:18px}
+.num{border-radius:16px}
+.num .r,th{text-transform:none;letter-spacing:0;font-size:.82rem}
+.num .v,.mes-nav strong{font-family:inherit;font-weight:700}
+.num .v{letter-spacing:-.02em}
+a.voltar{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem}
+button{border-radius:14px;font-weight:600}
+input[type=number],input[type=text],input[type=date],input[type=password],select{border-radius:14px}
+.tabs{gap:0;padding:4px;border-radius:16px;background:var(--suave)}
+.tabs button{min-height:44px;border:none;border-radius:12px;background:none;color:color-mix(in srgb,var(--fg) 75%,var(--suave))}
+.tabs button.ativo{background:var(--surface);color:var(--fg)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

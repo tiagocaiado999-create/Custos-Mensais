@@ -50,6 +50,8 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .auto label{display:flex;gap:8px;align-items:flex-start}
 .auto select{margin:6px 0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-size:16px}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/paginas.css">
 </head>
 <body>
 <div class="barra-topo"><a class="voltar" href="/">← Voltar à app</a><button type="button" class="btn-tema" aria-label="Mudar para o modo escuro"></button></div>
@@ -59,7 +61,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 
 <section class="card">
   <h2>Cópia completa</h2>
-  <p>Descarrega um único ficheiro com todos os dados, todas as faturas (com as fotos) e os dados do carro. Guarda-o fora do site (no telemóvel ou na nuvem), por exemplo uma vez por mês.</p>
+  <p>Descarrega um único ficheiro com todos os dados, todas as faturas (com as fotos), o Negócio e os dados do carro. Guarda-o fora do site (no telemóvel ou na nuvem), por exemplo uma vez por mês.</p>
   <div class="aviso" id="avisoCopia" role="status">A verificar a última cópia…</div>
   <button id="btnCopia" type="button">Descarregar cópia completa</button>
   <div class="msg" id="progCopia" role="status"></div>
@@ -163,9 +165,15 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
         }
         faturas.push({ id: f.id, meta: f, imagem: imagem });
       }
-      var carro = null;
-      try{ var rc = await fetch('/api/carro', { cache:'no-store' }); if(rc.ok) carro = (await rc.json()).dados || null; }catch(e){}
-      var saida = { formato:'custos-mensais-backup', versaoFormato:1, exportadoEm:new Date().toISOString(), versaoDados:d.versao, dados:d.dados, faturas:faturas, carro:carro };
+      // se um destes falhar, a cópia não seria completa: é melhor não a dar como feita
+      var lerDoc = async function(url, nome){
+        var x = await fetch(url, { cache:'no-store' });
+        if(!x.ok) throw new Error('Não foi possível ler os dados ' + nome + ' (HTTP ' + x.status + ')');
+        return (await x.json()).dados || null;
+      };
+      var carro = await lerDoc('/api/carro', 'do carro');
+      var negocio = await lerDoc('/api/negocio', 'do Negócio');
+      var saida = { formato:'custos-mensais-backup', versaoFormato:1, exportadoEm:new Date().toISOString(), versaoDados:d.versao, dados:d.dados, faturas:faturas, carro:carro, negocio:negocio };
       var blob = new Blob([JSON.stringify(saida)], { type:'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -176,7 +184,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
         var rr = await fetch('/api/backups', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ copiaDescarregada:true }) });
         if(rr.ok){ ultimaCopia = (await rr.json()).quando; mostrarAvisoCopia(); }
       }catch(e){}
-      msg(prog, (auto === true ? 'Cópia automática descarregada: ' : 'Cópia descarregada: ') + fmt(blob.size) + ', ' + faturas.length + (faturas.length === 1 ? ' fatura' : ' faturas') + (carro ? ' e os dados do carro' : '') + (semFoto ? ' (' + semFoto + ' sem conseguir obter a foto)' : '') + '.', semFoto ? 'erro' : 'ok');
+      msg(prog, (auto === true ? 'Cópia automática descarregada: ' : 'Cópia descarregada: ') + fmt(blob.size) + ', ' + faturas.length + (faturas.length === 1 ? ' fatura' : ' faturas') + (negocio ? ', o Negócio' : '') + (carro ? ', os dados do carro' : '') + (semFoto ? ' (' + semFoto + ' sem conseguir obter a foto)' : '') + '.', semFoto ? 'erro' : 'ok');
     }catch(e){ msg(prog, 'Falhou: ' + (e.message || e), 'erro'); }
     btn.disabled = false;
   }
@@ -202,7 +210,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
     var c = contar(o.dados), nf = (o.faturas || []).length, comFoto = (o.faturas || []).filter(function(f){ return f.imagem; }).length;
     pendente = o;
     var quando = o.exportadoEm ? new Date(o.exportadoEm).toLocaleString('pt-PT') : 'data desconhecida';
-    msg($('resImport'), 'Cópia de ' + quando + ': ' + c.meses + ' meses, ' + c.lanc + ' lançamentos, ' + nf + ' faturas (' + comFoto + ' com foto)' + (o.carro ? ' e dados do carro' : '') + '. Ainda não foi alterado nada.');
+    msg($('resImport'), 'Cópia de ' + quando + ': ' + c.meses + ' meses, ' + c.lanc + ' lançamentos, ' + nf + ' faturas (' + comFoto + ' com foto)' + (o.negocio ? ', Negócio' : '') + (o.carro ? ', dados do carro' : '') + (o.negocio ? '' : ' (esta cópia não traz o Negócio: o atual fica como está)') + '. Ainda não foi alterado nada.');
     $('btnImportar').hidden = false;
   }
   async function importar(){
@@ -215,14 +223,17 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
       var r = await fetch('/api/backups', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ importar:true, confirmar:true, dados:o.dados }) });
       if(!r.ok){ var j = {}; try{ j = await r.json(); }catch(e){} throw new Error(j.erro || ('HTTP ' + r.status)); }
       var falhas = 0, fs = o.faturas || [];
-      if(o.carro){
+      var reporDoc = async function(url, dados){
+        if(!dados) return;
         try{
-          var rv = await fetch('/api/carro', { cache:'no-store' });
+          var rv = await fetch(url, { cache:'no-store' });
           var vv = rv.ok ? (await rv.json()).versao : 0;
-          var rp = await fetch('/api/carro', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ versao: vv, dados: o.carro }) });
+          var rp = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ versao: vv, dados: dados }) });
           if(!rp.ok) falhas++;
         }catch(e){ falhas++; }
-      }
+      };
+      await reporDoc('/api/carro', o.carro);
+      await reporDoc('/api/negocio', o.negocio);
       for(var i = 0; i < fs.length; i++){
         msg(res, 'A restaurar faturas ' + (i + 1) + ' de ' + fs.length + '…');
         try{
@@ -231,7 +242,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
           if(!rf.ok) falhas++;
         }catch(e){ falhas++; }
       }
-      msg(res, 'Cópia restaurada.' + (falhas ? ' ' + falhas + ' item(ns) não foram repostos (faturas ou dados do carro).' : '') + ' Os telemóveis recebem os dados novos em poucos segundos (ou ao abrir a app).', falhas ? 'erro' : 'ok');
+      msg(res, 'Cópia restaurada.' + (falhas ? ' ' + falhas + ' item(ns) não foram repostos (faturas, Negócio ou dados do carro).' : '') + ' Os telemóveis recebem os dados novos em poucos segundos (ou ao abrir a app).', falhas ? 'erro' : 'ok');
       btn.hidden = true; pendente = null;
       carregarEstado();
     }catch(e){ msg(res, 'Falhou: ' + (e.message || e), 'erro'); }
@@ -287,7 +298,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums}
       } else if(rd.comandosTotal !== null){
         h += linha('Pedidos ao Redis (desde o arranque)', rd.comandosTotal.toLocaleString('pt-PT'));
       }
-      h += '</table><p class="nota">Com a app aberta, cada telemóvel consulta o servidor de 15 em 15 segundos. Compara o número de pedidos por dia com o limite do teu plano no painel do Redis.</p>';
+      h += '</table><p class="nota">Com a app aberta, cada telemóvel consulta o servidor de minuto a minuto. Compara o número de pedidos por dia com o limite do teu plano no painel do Redis.</p>';
       el.innerHTML = h;
       var inp = $('limMb');
       if(inp && !inp.disabled) inp.addEventListener('change', function(){

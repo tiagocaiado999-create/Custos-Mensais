@@ -48,6 +48,9 @@
   function fundir(b, l, r){
     if(igual(l, b)) return clonar(r);
     if(igual(r, b)) return clonar(l);
+    // um mês que ficou vazio de um lado é retirado por limpar(): conta como mês vazio, para não levar o que o outro acrescentou
+    if(l === undefined && temListas(r)) l = esvaziar(r);
+    else if(r === undefined && temListas(l)) r = esvaziar(l);
     if(Array.isArray(l) && Array.isArray(r)) return fundirLista(Array.isArray(b) ? b : [], l, r);
     if(ehObj(l) && ehObj(r)){
       var bb = ehObj(b) ? b : {};
@@ -57,10 +60,25 @@
         var v = fundir(bb[k], l[k], r[k]);
         if(v !== undefined) out[k] = v;
       });
+      if('salario' in l && 'salario' in r) out.salario = fundirSalario(b, l, r, out);
       return out;
     }
     if(b === undefined && (l === 0 || l === '' || l === null)) return clonar(r);
     return clonar(l);
+  }
+  function temListas(x){ return ehObj(x) && Object.keys(x).some(function(k){ return Array.isArray(x[k]); }); }
+  function esvaziar(m){
+    var v = {};
+    Object.keys(m).forEach(function(k){ if(Array.isArray(m[k])) v[k] = []; else if(k === 'salario') v[k] = 0; });
+    return v;
+  }
+  // O salário guardado inclui as receitas lançadas (menos as recuperadas das cópias). Junta-se a parte escrita à mão e
+  // somam-se as receitas que ficaram, para que receitas lançadas em dois aparelhos contem todas.
+  function somaReceitas(m){ return somaLista((m.receitas || []).filter(function(i){ return !i.recuperada; })); }
+  function fundirSalario(b, l, r, junto){
+    function aMao(m){ return Math.round(((Number(m.salario) || 0) - somaReceitas(m)) * 100) / 100; }
+    var base = ehObj(b) && 'salario' in b ? aMao(b) : undefined;
+    return Math.max(0, Math.round((fundir(base, aMao(l), aMao(r)) + somaReceitas(junto)) * 100) / 100);
   }
   function fundirLista(b, l, r){
     var todos = b.concat(l, r);

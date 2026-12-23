@@ -519,6 +519,7 @@
   }
   function fichaAntiga(dados){ return !!dados && (!('pedido' in dados) || dados.fichaFin !== FICHA_FIN); }
   async function guardar(){
+    guardarTimer = null;   // sem isto, um envio falhado não voltava a ser tentado
     if(aGuardar){ guardarTimer = setTimeout(guardar, 400); return; }
     aGuardar = true; sujo = false;
     try{

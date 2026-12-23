@@ -3,7 +3,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 // Palavra-passe única do site. Vive só na variável de ambiente SENHA da Vercel (o repositório é público).
 // Sem SENHA definida o site fica aberto como antes, para nunca ficares trancado fora por engano.
-// A sessão é um cookie com uma assinatura derivada da SENHA: mudar a SENHA termina todas as sessões.
+// A sessão é um cookie assinado com um segredo longo que só o servidor conhece (a ligação ao Redis, que já inclui uma
+// palavra-passe aleatória) e com a SENHA. Assim ninguém consegue calcular cookies para experimentar palavras-passe fora
+// do limite de tentativas, e mudar a SENHA continua a terminar todas as sessões.
 const NOME = 'cm_sessao';
 const DIAS = 30;
 
@@ -13,8 +15,11 @@ export function ativa() { return !!senha(); }
 function hash(txt: unknown) { return crypto.createHash('sha256').update(String(txt)).digest(); }
 function iguais(a: unknown, b: unknown) { return crypto.timingSafeEqual(hash(a), hash(b)); }
 
+function segredo() { return process.env.CustoMensal_REDIS_URL || process.env.REDIS_URL || ''; }
 function token() {
-  return crypto.createHmac('sha256', senha()).update('custos-mensais-sessao-v1').digest('hex');
+  const chave = segredo();
+  if (!chave) throw new Error('Variável de ligação ao Redis não encontrada');   // sem segredo não há sessões seguras (nem dados)
+  return crypto.createHmac('sha256', chave).update('custos-mensais-sessao-v2|' + senha()).digest('hex');
 }
 
 function cookieDe(req: VercelRequest) {

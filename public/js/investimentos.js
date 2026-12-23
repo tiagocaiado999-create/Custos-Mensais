@@ -158,10 +158,8 @@
       removerBtn.textContent = '×';
       removerBtn.title = 'Remover';
       removerBtn.addEventListener('click', function(){
-        var iv = investAtual();
-        iv.ativos = iv.ativos.filter(function(i){ return i.id !== inv.id; });
-        guardar();
-        renderInvestimentos();
+        var pessoa = pessoaAtual;
+        removerComAnular(function(){ return dados.investimentos[pessoa]; }, 'ativos', inv.id, function(){ renderInvestimentos(); });
       });
       row.appendChild(nomeEl); row.appendChild(dataInput);
       if(precoAtualInput) row.appendChild(precoAtualInput);
@@ -235,10 +233,8 @@
       removerRetiradoBtn.textContent = '×';
       removerRetiradoBtn.title = 'Remover';
       removerRetiradoBtn.addEventListener('click', function(){
-        var iv = investAtual();
-        iv.retirados = iv.retirados.filter(function(i){ return i.id !== inv.id; });
-        guardar();
-        renderInvestimentos();
+        var pessoa = pessoaAtual;
+        removerComAnular(function(){ return dados.investimentos[pessoa]; }, 'retirados', inv.id, function(){ renderInvestimentos(); });
       });
       row.appendChild(nomeEl); row.appendChild(lucroEl); row.appendChild(removerRetiradoBtn);
       retiradosLista.appendChild(row);
